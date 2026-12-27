@@ -14,7 +14,10 @@ x*
 safe/*
 out.md
 out.pdf
-latest_comment.txt
+accounts.db
+accounts.secret
+accounts_admin.txt
+
 sb
 defs/final/
 defs/bin/
@@ -71,6 +74,8 @@ book/intro/HiRes/
 book/intro/Images
 *.out
 *.log
+*.zst
+*.gz
 MSYNC
 book/.cursor/rules/writer._x_mdc
 book/Latest/

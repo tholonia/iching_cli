@@ -8,6 +8,41 @@ import os, sys, glob, getopt
 import re
 from colorama import Fore as fg
 
+def comment_bodies(bseq):
+    """Existing comments for a hexagram, stored in accounts.db."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "accounts.db")
+    conn = sqlite3.connect(path)
+    try:
+        rows = conn.execute(
+            "SELECT body FROM comments WHERE bseq = ? ORDER BY id", (bseq,)
+        ).fetchall()
+    finally:
+        conn.close()
+    return [str(row[0]).strip() for row in rows if row[0] and str(row[0]).strip()]
+
+
+def insert_comment(bseq, body):
+    """Save a new comment on a hexagram. Attaches it to the jw account, or admin."""
+    import datetime
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "accounts.db")
+    conn = sqlite3.connect(path)
+    try:
+        owner = conn.execute("SELECT id FROM users WHERE username = 'jw'").fetchone()
+        if owner is None:
+            owner = conn.execute("SELECT id FROM users WHERE is_admin = 1 ORDER BY id LIMIT 1").fetchone()
+        if owner is None:
+            print("No account to attach this comment to.")
+            return False
+        conn.execute(
+            "INSERT INTO comments (user_id, bseq, body, created) VALUES (?,?,?,?)",
+            (owner[0], bseq, body, datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+
 def showhelp():
     print("help")
     rs = """
@@ -96,7 +131,10 @@ def getval(key, idx):
     global conn_h
     query = f"SELECT {key} FROM hexagrams where bseq = {idx};"
     results = execute_query(conn_h, query)
-    stres = str(results[0][0])
+    val = results[0][0]
+    if val is None:
+        return ""    # NULL column (e.g. no comment yet) -> empty string, not "None"
+    stres = str(val)
     return(stres.lstrip(" "))
 
 def connect_to_database(db_file):
@@ -209,10 +247,20 @@ if comment != False:
     # print for ANSI screen
     print(fg.GREEN + existing_comment + fg.RESET)
 
-    # new_comment = input("Enter new comment: ")
-    with open("latest_comment.txt", "r") as f:
-        load_comment = f.read()
-    new_comment = f"{comment} ⭆ {load_comment}"
+    # The bulk of the new comment text is read from 'latest_comment.txt'
+    # (gitignored, created manually by the user - see latest_comment_EXAMPLE.txt).
+    # If it doesn't exist, proceed with just the --comment prefix instead of crashing.
+    load_comment = ""
+    if os.path.isfile("latest_comment.txt"):
+        with open("latest_comment.txt", "r") as f:
+            load_comment = f.read().rstrip("\n")
+    else:
+        print(fg.RED + "Note: 'latest_comment.txt' not found in this directory - "
+              "using only the --comment prefix as the new comment." + fg.RESET)
+        print(fg.RED + "(Create it from 'latest_comment_EXAMPLE.txt' if you want to "
+              "append file-based comment text.)" + fg.RESET)
+
+    new_comment = f"{comment} ⭆ {load_comment}".rstrip(" ⭆")
 
     all_comments = existing_comment + "\n\n" + new_comment
 

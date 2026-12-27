@@ -1,0 +1,1158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MindSight</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#171310">
+<style>
+  :root {
+    --gold: #c9a227;
+    --ink:  #e8ddc8;
+    --dim:  #6f665a;
+    --bg:   #171310;
+    --line: #2c261f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif;
+    line-height: 1.5; -webkit-tap-highlight-color: transparent;
+  }
+  h1 { font-weight: normal; letter-spacing: .08em; color: var(--gold); }
+  h1 .hex { font-size: 1.1em; }
+  section.screen { display: none; min-height: 100vh; padding: 1.2rem; }
+  section.screen.active { display: block; }
+  .narrow { max-width: 34rem; margin: 0 auto; }
+
+  button {
+    font-family: inherit; font-size: 1rem; cursor: pointer;
+    background: var(--gold); color: #171310; border: 0; border-radius: 6px;
+    padding: .7rem 1.3rem; margin: .25rem .25rem .25rem 0;
+  }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  button:disabled { opacity: .45; cursor: default; }
+  .dim { color: var(--dim); }
+  .big { font-size: 1.15rem; }
+
+  /* ── Trial screen ── The whole viewport becomes the target color.
+     Only the prompt, the answer buttons and a tiny status line sit on top. */
+  #screen-trial { display: none; }
+  #screen-trial.active { display: flex; flex-direction: column; }
+  #color-field { position: fixed; inset: 0; z-index: -2; }
+  #glyph { position: fixed; inset: 0; z-index: -1; display: none;
+           align-items: center; justify-content: center; pointer-events: none; }
+  #mic-monitor { position: fixed; bottom: calc(.6rem + env(safe-area-inset-bottom));
+                 left: 50%; transform: translateX(-50%); width: min(24rem, 80vw);
+                 text-align: center; pointer-events: none; display: none; }
+  #mic-meter { height: 4px; background: #2c261f; border-radius: 2px; overflow: hidden; }
+  #mic-level { height: 100%; width: 0%; background: #c9a227; }
+  #mic-text { font-size: .85rem; color: #bdb4a3; min-height: 1.2em; margin-top: .2rem; }
+  #trial-prompt {
+    text-align: center; padding: .5rem 1rem; margin: 8vh auto 0; width: fit-content;
+    font-size: 1.25rem; border-radius: 10px;
+    background: rgba(23, 19, 16, .55);   /* same scrim on every color */
+    color: var(--ink);
+  }
+  #trial-status { text-align: center; min-height: 1.6em; margin-top: .6rem;
+    padding: .2rem 1rem; width: fit-content; margin-inline: auto;
+    border-radius: 10px; background: rgba(23, 19, 16, .55); color: var(--ink); }
+  #end-button { position: absolute; top: .4rem; right: .4rem;
+    background: rgba(23,19,16,.55); color: var(--ink);
+    font-size: .8rem; padding: .3rem .6rem; border-radius: 6px; }
+  #session-plot svg { width: 100%; height: auto; display: block; margin-top: 1rem; }
+
+  /* Help page */
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.2rem; margin: 1rem 0; }
+  .card h2 { font-size: 1.1rem; font-weight: normal; color: var(--gold);
+             margin: 0 0 .5rem; letter-spacing: .04em; }
+  .card p { margin: .45rem 0; }
+  .card code { background: #221d18; border: 1px solid var(--line); border-radius: 4px;
+               padding: .1rem .35rem; font-size: .85em; }
+  #pass-button { position: absolute; top: .4rem; left: .4rem;
+    background: rgba(23,19,16,.55); color: var(--ink);
+    font-size: .8rem; padding: .3rem .6rem; border-radius: 6px; }
+  #pause-button { position: absolute; top: .4rem; left: 5.6rem;
+    background: rgba(23,19,16,.55); color: var(--ink);
+    font-size: .8rem; padding: .3rem .6rem; border-radius: 6px; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════ HOME ══════════════════ -->
+<section id="screen-home" class="screen active">
+  <div class="narrow">
+    <h1><span class="hex">&#11041;</span> MindSight</h1>
+    <p>Sight-without-eyes training. A stimulus appears; you name it.
+       <span class="dim">Everything is voice-driven — say the answer, or
+       &ldquo;repeat&rdquo;, &ldquo;pass&rdquo;, &ldquo;pause&rdquo;,
+       &ldquo;continue&rdquo;, &ldquo;correction&rdquo;, &ldquo;finished&rdquo;.</span></p>
+    <p id="set-picker">
+      <span class="label" style="margin-right:.6rem">Stimulus set:</span>
+      <label style="margin-right:.9rem"><input type="radio" name="set" value="colors"> 6 Colors</label>
+      <label style="margin-right:.9rem"><input type="radio" name="set" value="2colors"> 2 Colors</label>
+      <label style="margin-right:.9rem"><input type="radio" name="set" value="letters"> Letters</label>
+      <label><input type="radio" name="set" value="shapes"> Shapes</label>
+    </p>
+    <p>
+      <button id="btn-start" class="big">Start session</button>
+      <button id="btn-export-all" class="ghost">Export all sessions (CSV)</button>
+      <button id="btn-help" class="ghost">Help</button>
+    </p>
+    <p id="voice-status" class="dim"></p>
+    <p id="home-stats" class="dim"></p>
+  </div>
+</section>
+
+<!-- ══════════════════ TRIAL ══════════════════ -->
+<section id="screen-trial" class="screen">
+  <div id="color-field"></div>
+  <div id="glyph"></div>
+  <button id="pass-button">Pass trial</button>
+  <button id="pause-button">Pause</button>
+  <button id="end-button">End session</button>
+  <div id="trial-prompt">What color do you see in your mind&rsquo;s eye?</div>
+  <div id="trial-status"></div>
+  <div id="mic-monitor">
+    <div id="mic-meter"><div id="mic-level"></div></div>
+    <div id="mic-text"></div>
+  </div>
+</section>
+
+<!-- ══════════════════ SESSION DONE ══════════════════ -->
+<section id="screen-done" class="screen">
+  <div class="narrow">
+    <h1>Session complete</h1>
+    <p id="summary" class="big"></p>
+    <p>
+      <button id="btn-export-session">Export this session (CSV)</button>
+      <button id="btn-home" class="ghost">Home</button>
+    </p>
+    <div id="session-plot"></div>
+  </div>
+</section>
+
+<!-- ══════════════════ HELP ══════════════════ -->
+<section id="screen-help" class="screen">
+  <div class="narrow">
+    <h1>Help</h1>
+    <button id="btn-help-back" class="ghost">&larr; Back</button>
+
+    <div class="card">
+      <h2>What this is</h2>
+      <p>MindSight is a hands-free trainer for <em>sight without eyes</em> — the
+      claimed ability to perceive what is directly in front of you while
+      blindfolded (not remote viewing). The app flashes a stimulus, you name
+      your first impression out loud, and everything is logged so you can
+      track whether your accuracy rises above chance over time.</p>
+    </div>
+
+    <div class="card">
+      <h2>A session, step by step</h2>
+      <p>1. Pick a stimulus set on the home screen and press <b>Start session</b>.</p>
+      <p>2. A stimulus appears full-screen. The app asks:
+      <i>&ldquo;What color / letter / shape do you see in your mind&rsquo;s eye?&rdquo;</i></p>
+      <p>3. <b>Say your first impression immediately</b> — the stimulus name.
+      The app answers: <i>&ldquo;I heard green. Recorded.&rdquo;</i></p>
+      <p>4. For a few seconds you can still correct it (see <i>Correction</i> below).</p>
+      <p>5. The app asks: <i>&ldquo;Sure, or guess?&rdquo;</i> — say <b>sure</b> or
+      <b>guess</b> (or say nothing). This is your self-rating for the trial.</p>
+      <p>6. A short blank pause, then <i>&ldquo;Next test&rdquo;</i> and the next stimulus.</p>
+      <p>7. Say <b>finished</b> at any time to end the session. You&rsquo;ll get a
+      spoken summary, a per-trial chart, and a CSV export.</p>
+    </div>
+
+    <div class="card">
+      <h2>Voice commands</h2>
+      <p><b>a color / letter / shape word</b> — your answer.</p>
+      <p><b>no</b> or <b>repeat</b> — right after an answer: &ldquo;that&rsquo;s not
+      what I said.&rdquo; The guess is discarded, nothing is logged, and it asks again.</p>
+      <p><b>correction</b> — the recognizer heard you wrong. The app says
+      <i>&ldquo;Please repeat the correct answer&rdquo;</i> and updates the trial —
+      even if it was already logged.</p>
+      <p><b>sure</b> / <b>guess</b> — your self-confidence rating after the answer.</p>
+      <p><b>repeat</b> (while waiting) — asks the question again, same trial.</p>
+      <p><b>pass</b> — skip this trial (logged as a pass, never counts as correct).</p>
+      <p><b>pause</b> / <b>continue</b> — freeze the session (color blanked, timer
+      stopped) and resume the same trial later.</p>
+      <p><b>finished</b> — end the session. Works from any point.</p>
+    </div>
+
+    <div class="card">
+      <h2>Stimulus sets &amp; chance</h2>
+      <p><b>6 Colors</b> — six pure hues (red, green, blue, cyan, magenta, yellow).
+      Chance is 1 in 6 &asymp; 16.7%.</p>
+      <p><b>2 Colors</b> — red and green only, for calibration or warming up.
+      Chance is 50%.</p>
+      <p><b>Letters</b> — a large gold letter (currently A, O, X, H, Z, R).</p>
+      <p><b>Shapes</b> — a large gold outline figure: line, circle, square,
+      pentagon, star, hexagon. Same size and stroke for all, so only the
+      figure distinguishes them.</p>
+    </div>
+
+    <div class="card">
+      <h2>The sure/guess rating</h2>
+      <p>The interesting question isn&rsquo;t just whether you hit above chance —
+      it&rsquo;s whether your <b>sure</b> answers hit more often than your
+      <b>guesses</b>. That difference is the signal that perception (not
+      luck) is improving. Export the CSV and compare the hit rates of
+      rows where <code>self_confidence</code> is <code>sure</code> vs <code>guess</code>.</p>
+      <p>Over time, notice the difference between <i>thinking, guessing,
+      sensing, knowing,</i> and <i>seeing</i> — and how each feels.</p>
+    </div>
+
+    <div class="card">
+      <h2>Your data</h2>
+      <p>Every trial is stored <b>on this device only</b> (IndexedDB in the
+      browser). Nothing is sent anywhere. The speech recognizer runs
+      entirely offline, in your browser.</p>
+      <p>First run only: the page asks for microphone permission and
+      downloads the speech model (~30&nbsp;MB). After that it&rsquo;s cached and
+      the app works offline.</p>
+      <p>CSV columns: <code>session_id, trial_no, timestamp, mode, set,
+      target_color, response_color, correct, response_time_ms,
+      recognizer_confidence, self_confidence</code>. The
+      <code>recognizer_confidence</code> is how sure the <i>machine</i> was it
+      heard you; <code>self_confidence</code> is how sure <b>you</b> were.
+      Results the machine isn&rsquo;t sure about (confidence below 0.70) are
+      shown as &ldquo;ignored as noise&rdquo; and never recorded — the
+      threshold is <code>SETTINGS.minConfidence</code> in the app file.
+      Low machine-confidence rows can be excluded from analysis to keep
+      mishearings out of your statistics.</p>
+      <p><b>Export</b> buttons give you the current session or everything, as CSV.</p>
+    </div>
+
+    <div class="card">
+      <h2>Tips for practice</h2>
+      <p>Use a proper blindfold that puts gentle, even pressure over the eyes,
+      in a dim, quiet room. Same distance from the screen each time.</p>
+      <p>Answer with your <b>first impression</b>, before thinking kicks in —
+      record it instantly, rate it honestly, and let the statistics speak.</p>
+      <p>Start with <b>2 Colors</b> to calibrate, work up to <b>6 Colors</b>, then
+      Letters, then Shapes. Keep sessions short and rested; fatigue
+      pollutes the data and the experience.</p>
+      <p>Expect chance-level scores at first. The point of logging is to see
+      whether the trend bends upward over weeks, and whether
+      <b>sure</b> answers pull ahead of guesses.</p>
+    </div>
+
+    <p><button id="btn-help-back2">Back to the app</button></p>
+  </div>
+</section>
+
+<script src="lib/voskletto.js"></script>
+<script>
+'use strict';
+
+/* ══════════════════════════════════════════════════════════════════
+   STIMULUS SETS — three kinds of trial, six options each.
+
+   colors:  full-screen pure hues. Brightness is NOT matched (easy
+            identification is the priority).
+   letters: a huge gold letter on the dark background. The model's
+            vocabulary contains all 26 letters, so edit the six here
+            freely — no model rebuild needed.
+   shapes:  a huge gold outline figure on the dark background. All
+            shapes are same-size outlines with the same stroke, so
+            brightness/size never distinguishes them.
+   ══════════════════════════════════════════════════════════════════ */
+const SETS = {
+  colors: {
+    label: '6 Colors',
+    prompt: "What color do you see in your mind's eye?",
+    stimuli: [
+      { name: 'red',     hex: '#FF0000' },
+      { name: 'green',   hex: '#00FF00' },
+      { name: 'blue',    hex: '#0000FF' },
+      { name: 'cyan',    hex: '#00FFFF' },
+      { name: 'magenta', hex: '#FF00FF' },
+      { name: 'yellow',  hex: '#FFFF00' },
+    ],
+  },
+  '2colors': {
+    label: '2 Colors',
+    prompt: "What color do you see in your mind's eye?",
+    stimuli: [
+      { name: 'red',   hex: '#FF0000' },
+      { name: 'green', hex: '#00FF00' },
+    ],
+  },
+  letters: {
+    label: 'Letters',
+    prompt: "What letter do you see in your mind's eye?",
+    stimuli: [
+      { name: 'a' }, { name: 'o' }, { name: 'x' },
+      { name: 'h' }, { name: 'z' }, { name: 'r' },
+    ],
+  },
+  shapes: {
+    label: 'Shapes',
+    prompt: "What shape do you see in your mind's eye?",
+    stimuli: [
+      { name: 'line' }, { name: 'circle' }, { name: 'square' },
+      { name: 'pentagon' }, { name: 'star' }, { name: 'hexagon' },
+    ],
+  },
+};
+
+/* The active set, remembered between visits. */
+let activeSet = localStorage.getItem('mindsight-set') || 'colors';
+if (!SETS[activeSet]) activeSet = 'colors';
+
+/* Settings — plain constants for now; a settings screen comes later. */
+const SETTINGS = {
+  pauseMs: 5000,             // blank pause between trials
+  responseTimeoutMs: 30000,  // no answer by then → logged as "no_response"
+  confirmWindowMs: 3000,     // after "I heard X", time to say "no"/"repeat"
+  ratingWindowMs: 6000,      // time to say "sure" or "guess" after the answer
+  minConfidence: 0.70        // answers below this confidence are treated as noise
+};
+
+/* Chance depends on the set: 1/2 for the 2-color mode, else 1/6. */
+const chanceNow = () => 1 / SETS[activeSet].stimuli.length;
+
+/* The words the recognizer is allowed to return — nothing else.
+   The restricted vocabulary is baked into the speech model itself
+   (model-en-us-restricted.tar.gz was built by composing the acoustic
+   graph with a word list covering every color, letter, shape and
+   command here), so the recognizer cannot emit anything outside that
+   list. "!SIL" (silence) also appears in transcripts and is ignored. */
+const COMMAND_WORDS = ['no', 'repeat', 'pass', 'finished', 'pause', 'continue', 'correction', 'correct', 'sure', 'guess'];
+const SET_WORDS = () => SETS[activeSet].stimuli.map(s => s.name);
+const GRAMMAR_WORDS = () => SET_WORDS().concat(COMMAND_WORDS);
+const isStimulus = w => SET_WORDS().includes(w);
+
+/* ── Randomness ──────────────────────────────────────────────────────
+   crypto.getRandomValues with rejection sampling: no modulo bias,
+   repeats allowed, no balancing or patterns between trials. */
+function randomIndex(n) {
+  const max = 256 - (256 % n);   // largest multiple of n in one byte
+  const buf = new Uint8Array(1);
+  let v;
+  do { crypto.getRandomValues(buf); v = buf[0]; } while (v >= max);
+  return v % n;
+}
+
+/* ── IndexedDB ───────────────────────────────────────────────────────
+   One object store, one row per trial. CSV exports derive from it. */
+const DB_NAME = 'mindsight', DB_VERSION = 1, STORE = 'trials';
+const CSV_FIELDS = ['session_id', 'trial_no', 'timestamp', 'mode', 'set',
+  'target_color', 'response_color', 'correct', 'response_time_ms',
+  'recognizer_confidence', 'self_confidence'];
+
+let dbPromise = null;
+function openDB() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return dbPromise;
+}
+function dbAll() {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  }));
+}
+function dbAdd(row) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).add(row);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  }));
+}
+function dbUpdate(id, fields) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const req = tx.objectStore(STORE).get(id);
+    req.onsuccess = () => {
+      const row = req.result;
+      if (!row) { reject(new Error('row not found')); return; }
+      Object.assign(row, fields);
+      tx.objectStore(STORE).put(row);
+    };
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  }));
+}
+
+/* ── CSV export ──────────────────────────────────────────────────── */
+function toCSV(rows) {
+  const esc = v => { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const lines = [CSV_FIELDS.join(',')];
+  for (const r of rows) {
+    // Sessions logged before stimulus sets existed were all colors.
+    const row = { set: 'colors', ...r };
+    lines.push(CSV_FIELDS.map(f => esc(row[f] ?? '')).join(','));
+  }
+  return lines.join('\n') + '\n';
+}
+function downloadCSV(filename, rows) {
+  const blob = new Blob([toCSV(rows)], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ── Screen Wake Lock ────────────────────────────────────────────── */
+let wakeLock = null;
+async function lockScreen() {
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* not supported */ }
+}
+document.addEventListener('visibilitychange', () => {
+  // Phone slept or tab backgrounded mid-session? Reacquire the lock.
+  if (!document.hidden && session && wakeLock === null) lockScreen();
+});
+async function unlockScreen() {
+  if (wakeLock) { try { await wakeLock.release(); } catch (e) {} wakeLock = null; }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SPEECH OUTPUT — browser speechSynthesis. One sentence at a time;
+   recognition results that arrive while we're talking (the phone's
+   own speaker) are ignored. A settings screen can add language and
+   voice choice later.
+   ══════════════════════════════════════════════════════════════════ */
+let ttsVoice = null;
+let speaking = false;       // true while an utterance is playing
+let speakGrace = null;      // brief mute right after we finish talking
+let speakGuard = null;      // failsafe unmute (some Android builds never fire onend)
+
+function pickVoice() {
+  const voices = speechSynthesis.getVoices();
+  ttsVoice =
+    voices.find(v => /en[-_]US/i.test(v.lang) && /google/i.test(v.name)) ||
+    voices.find(v => /^en/i.test(v.lang)) ||
+    null;
+}
+if ('speechSynthesis' in window) {
+  pickVoice();
+  speechSynthesis.onvoiceschanged = pickVoice;
+}
+function unmuteMic() {
+  speaking = false;
+  clearTimeout(speakGuard);
+  clearTimeout(speakGrace);
+  speakGrace = setTimeout(() => { speakGrace = null; }, 250);
+}
+function speak(text) {
+  return new Promise(resolve => {
+    if (!('speechSynthesis' in window)) { resolve(); return; }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    if (ttsVoice) { u.voice = ttsVoice; u.lang = ttsVoice.lang; }
+    else u.lang = 'en-US';
+    speaking = true;
+    u.onend = u.onerror = () => { unmuteMic(); resolve(); };
+    // Failsafe: a few Android Chrome builds never fire "end", which
+    // would leave the mic muted forever. Unmute after a generous
+    // estimate of how long the utterance takes.
+    clearTimeout(speakGuard);
+    speakGuard = setTimeout(unmuteMic, 2000 + text.length * 110);
+    speechSynthesis.speak(u);
+  });
+}
+const micMuted = () => speaking || speakGrace !== null;
+
+/* ══════════════════════════════════════════════════════════════════
+   VOICE INPUT — voskletto (modern Vosk WASM), fully offline.
+
+   The model ships next to this page as model-en-us-restricted.tar.gz
+   (built from the zamia en-US model with the vocabulary restricted to
+   our words) and is cached in the browser's Cache Storage after the
+   first download. voskletto's wasm memory is a SharedArrayBuffer, so
+   the server sends COOP/COEP headers on these pages. If the
+   microphone is unavailable, everything still works with the
+   on-screen buttons.
+   ══════════════════════════════════════════════════════════════════ */
+let voskMod = null, voiceModel = null, recognizer = null, audioContext = null;
+let transferer = null;
+let voiceReady = false, voiceFailed = false;
+
+const MODEL_URL = 'model-en-us-restricted-v9.tar.gz';
+const MODEL_PATH = 'en-us-restricted';
+const MODEL_ID = 'v9';
+
+/* Seed voskletto's model cache ourselves: fetch the tar.gz, gunzip it in
+   memory, and store the plain bytes under the "path?id" key voskletto
+   expects. (voskletto's own piped-stream Cache.put fails in some
+   Chromium builds; plain-byte puts are reliable.) When createModel sees
+   the cache entry with a matching id it skips downloading entirely. */
+async function seedModelCache() {
+  const key = new URL(MODEL_PATH + '?' + MODEL_ID, location.href).toString();
+  const cache = await caches.open('voskletto');
+  // Drop stale entries for this path (older model versions).
+  for (const k of await cache.keys()) {
+    if (new URL(k.url).pathname === new URL(key).pathname) await cache.delete(k);
+  }
+  const res = await fetch(MODEL_URL, { cache: 'no-store' });
+  if (!res.ok) throw new Error('model fetch failed: ' + res.status);
+  const tarBytes = await new Response(
+    res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  await cache.put(key, new Response(tarBytes));
+}
+
+async function initVoice() {
+  if (voiceReady || voiceFailed) return voiceReady;
+  const status = $('voice-status');
+  try {
+    status.textContent = 'Waiting for microphone permission…';
+    if (!navigator.mediaDevices) throw new Error('no microphone access on this connection');
+
+    const micStream = await navigator.mediaDevices.getUserMedia({
+      video: false,
+      // autoGainControl is OFF on purpose: it amplifies the room's noise
+      // floor until the recognizer decodes it as words ("I heard cyan"
+      // from silence). Speak up a little instead.
+      audio: { echoCancellation: true, noiseSuppression: true,
+               autoGainControl: false, channelCount: 1 }
+    });
+
+    status.textContent = 'Loading speech model (first run downloads ~30 MB)…';
+    await seedModelCache();
+    voskMod = await loadVoskletto();
+    voiceModel = await voskMod.createModel(
+      new URL(MODEL_URL, location.href).toString(), MODEL_PATH, MODEL_ID);
+
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    // No grammar argument: the vocabulary restriction is built into the
+    // model itself, so the recognizer can only ever return our words.
+    recognizer = await voskMod.createRecognizer(voiceModel, audioContext.sampleRate);
+    recognizer.setWords(true);                       // per-word confidences
+    // voskletto's result event carries the same JSON vosk emits:
+    // { text: "...", result: [{word, conf, ...}] }
+    recognizer.addEventListener('result', ev => {
+      $('mic-text').textContent = '';
+      onHeard({ result: ev.detail });
+    });
+    // Swallow recognition errors (e.g. "no speech in buffer").
+    recognizer.addEventListener('error', ev => {
+      ev.preventDefault();
+      console.warn('recognizer:', ev.detail && ev.detail.message);
+    });
+
+    // AudioWorklet: the mic stream is cut into Float32 blocks and fed to
+    // the recognizer. Nothing is sent to the speakers. The level meter
+    // shows the mic is actually picking up sound.
+    const source = audioContext.createMediaStreamSource(micStream);
+    transferer = await voskMod.createTransferer(audioContext, 8192);
+    transferer.port.onmessage = ev => processMicBlock(ev.data);
+    // Live partial transcript while you speak — proof the app hears you.
+    recognizer.addEventListener('partialresult', ev => {
+      const p = (ev.detail && ev.detail.partial) || '';
+      $('mic-text').textContent = (p && !micMuted()) ? p : '';
+    });
+    source.connect(transferer);
+    if (audioContext.state === 'suspended') audioContext.resume();
+
+    voiceReady = true;
+    $('mic-monitor').style.display = 'block';
+    status.textContent = 'Voice ready. Say a color, or "repeat", "pass", "pause", "continue", "correction", "finished".';
+  } catch (err) {
+    voiceFailed = true;
+    const msg = 'Voice unavailable (' + (err && err.message || err) +
+                '). Check microphone permission for this site and reload.';
+    status.textContent = msg;
+    // Also surface it on the trial screen, where it actually matters.
+    $('mic-monitor').style.display = 'block';
+    $('mic-text').textContent = msg;
+  }
+  return voiceReady;
+}
+
+/* Mic processing: level meter + energy gate (VAD) + recognizer feed.
+
+   The bar shows the live level (gold while your voice is being passed
+   through, dim gray while below the gate). The restricted vocabulary
+   forces the decoder to name ANY sound as one of our words (room hiss
+   becomes "cyan"), and confidence can't save us — with nothing else to
+   compete, the decoder is perfectly "confident" about noise. So audio
+   quieter than the learned noise floor is replaced by silence before it
+   reaches the recognizer; only speech-loud blocks get through, and a
+   pre-roll buffer keeps word onsets from being clipped. */
+let micLevelAvg = 0;
+let vadBuffer = [];        // recent quiet blocks, replayed when speech starts
+let vadOpenUntil = 0;      // gate stays open this long after the last loud block
+let noiseFloor = 0.01;     // self-learning quiet level (float RMS)
+
+function processMicBlock(data) {
+  let sum = 0;
+  for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+  const rms = Math.sqrt(sum / data.length);
+  micLevelAvg = Math.max(rms, micLevelAvg * 0.93);      // fast rise, slow decay
+  const bar = $('mic-level');
+  if (bar) bar.style.width = Math.min(100, Math.round(micLevelAvg * 400)) + '%';
+
+  const now = performance.now();
+  const threshold = Math.max(0.02, noiseFloor * 2.5);
+  if (rms > threshold) {
+    // Speech: flush the pre-roll, open the gate, pass the block.
+    vadOpenUntil = now + 1200;
+    for (const b of vadBuffer) recognizer.acceptWaveform(b);
+    vadBuffer = [];
+    recognizer.acceptWaveform(data);
+    if (bar) bar.style.background = '#c9a227';
+  } else if (now < vadOpenUntil) {
+    // Word tail or brief pause inside an utterance — keep passing.
+    recognizer.acceptWaveform(data);
+  } else {
+    // Quiet: feed the recognizer silence, remember this block in case
+    // speech just began, and slowly learn the room's noise floor.
+    vadBuffer.push(data);
+    if (vadBuffer.length > 3) vadBuffer.shift();
+    recognizer.acceptWaveform(new Float32Array(data.length));
+    noiseFloor = noiseFloor * 0.995 + rms * 0.005;
+    if (bar) bar.style.background = '#565048';
+  }
+}
+
+/* Pull the intended word out of a recognizer result. Exact tokens are
+   tried first (so the command "no" can't be mistaken for the letter
+   "o"), then whole-word substrings as a looser fallback. */
+function heardWord(message) {
+  const text = ((message.result && message.result.text) || '').toLowerCase();
+  const tokens = text.split(/\s+/).filter(Boolean);
+  const candidates = GRAMMAR_WORDS();
+  for (const t of tokens) if (candidates.includes(t)) return t;
+  for (const w of candidates) if (text.includes(w)) return w;
+  return null;
+}
+/* Per-word confidence for the word we acted on, when Vosk provides it. */
+function wordConf(message, word) {
+  const words = (message.result && message.result.result) || [];
+  const hit = words.find(r => r.word === word);
+  return hit ? hit.conf.toFixed(4) : '';
+}
+
+function onHeard(message) {
+  if (micMuted()) return;                    // don't hear our own prompts
+  let word = heardWord(message);
+  if (word === 'correct') word = 'correction';   // natural variant
+  if (!word || !session) return;
+  const conf = wordConf(message, word);
+
+  // Confidence gate: with a ~40-word vocabulary, the decoder can turn
+  // a burst of room noise into SOME word ("I heard cyan" from silence).
+  // Low-confidence results are shown but not acted on.
+  if (conf !== '' && parseFloat(conf) < SETTINGS.minConfidence) {
+    $('mic-text').textContent = `heard "${word}" (${conf}) — ignored as noise`;
+    return;
+  }
+
+  // "finished" ends the session from any listening state.
+  if (word === 'finished') { endSession(); return; }
+
+  // "pause" freezes the trial; "continue" resumes it. Both work anytime.
+  if (sessionPaused) {
+    if (word === 'continue') doResume();
+    else if (word === 'correction') startCorrection();
+    return;                                   // everything else ignored
+  }
+  if (word === 'pause') { doPause(); return; }
+
+  // Correction mode: the next stimulus word spoken updates the pending
+  // guess or the last logged trial.
+  if (correcting) {
+    if (isStimulus(word)) applyCorrection(word, conf);
+    return;
+  }
+  if (word === 'correction') { startCorrection(); return; }
+
+  if (listen === 'awaiting') {
+    if (isStimulus(word)) voiceAnswer(word, conf);
+    else if (word === 'repeat') { speak(SETS[activeSet].prompt); }
+    else if (word === 'pass') voicePass();
+    // a lone "no" while waiting means nothing yet — keep listening
+
+  } else if (listen === 'rating') {
+    // Self-confidence rating after the answer. Silence just means
+    // "no rating" — the row is written empty when the window closes.
+    if (word === 'sure' || word === 'guess') finishTrial(word);
+    else if (word === 'finished') { finishTrial(''); endSession(); }
+    else if (word === 'correction') {
+      // The answer wasn't logged yet — take it back, same trial.
+      clearTimeout(ratingTimer);
+      pendingRating = null;
+      listen = 'awaiting';
+      restartResponseTimeout();
+      correcting = { pending: true };
+      $('trial-status').textContent = 'Correction — please repeat the correct answer.';
+      speak('Please repeat the correct answer.');
+    }
+
+  } else if (listen === 'confirm') {
+    if (word === 'no' || word === 'repeat') {
+      // Misheard: take the guess back and listen again — nothing logged.
+      clearTimeout(confirmTimer);
+      heard = null;
+      listen = 'awaiting';
+      restartResponseTimeout();
+      $('trial-status').textContent = "Let's try again.";
+      speak("Let's try again. " + SETS[activeSet].prompt);
+    } else if (isStimulus(word)) {
+      // A second answer within the window replaces the first guess.
+      voiceAnswer(word, conf);
+    }
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SESSION + TRIAL FLOW
+
+   listen states: 'awaiting'  — waiting for a color (or pass/finished)
+                  'confirm'   — a color was heard; brief window to say
+                                "no"/"repeat" before it is written
+                  'paused'   — blank pause between trials
+                  'off'      — no session
+   ══════════════════════════════════════════════════════════════════ */
+let session = null;      // { id, trialNo, target, shownAt, timeout }
+let lastSessionId = null;
+let listen = 'off';
+let heard = null;        // { color, conf, at } — the pending voice guess
+let confirmTimer = null;
+let sessionPaused = false;
+let correcting = null;   // null, {pending: true}, or { rowId, trialNo, target }
+let pendingRating = null; // { color, conf, rt } — answered, waiting for "sure"/"guess"
+let ratingTimer = null;
+
+function newSessionId() {
+  // Timestamp + random suffix: sortable and unique without coordination.
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}` +
+                `_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  return `s${stamp}_${Math.floor(Math.random() * 1e6).toString(36)}`;
+}
+
+/* ── UI helpers ──────────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+function show(screenId) {
+  for (const s of document.querySelectorAll('section.screen')) s.classList.remove('active');
+  $(screenId).classList.add('active');
+}
+
+
+/* ── Session lifecycle ──────────────────────────────────────────── */
+async function startSession() {
+  $('btn-start').disabled = true;
+  await initVoice();               // first run: model download + mic permission
+  $('btn-start').disabled = false;
+  session = { id: newSessionId(), trialNo: 0 };
+  await lockScreen();
+  show('screen-trial');
+  nextTrial();
+}
+
+function restartResponseTimeout() {
+  clearTimeout(session.timeout);
+  session.timeout = setTimeout(noResponse, SETTINGS.responseTimeoutMs);
+}
+
+/* Paint the stimulus for the active set: full-screen color, a huge
+   gold letter, or a huge gold outline shape. */
+function paintStimulus(stim) {
+  const field = $('color-field'), glyph = $('glyph');
+  if (stim.hex !== undefined) {        // color stimuli (6 Colors, 2 Colors)
+    glyph.style.display = 'none';
+    field.style.background = stim.hex;
+    return;
+  }
+  field.style.background = 'var(--bg)';
+  glyph.style.display = 'flex';        // CSS default is none — must set explicitly
+  if (activeSet === 'letters') {
+    glyph.innerHTML =
+      `<span style="font:700 68vmin Georgia,'Times New Roman',serif; color:#c9a227; line-height:1">` +
+      stim.name.toUpperCase() + `</span>`;
+  } else {
+    glyph.innerHTML = shapeSvg(stim.name);
+  }
+}
+
+/* Outline shapes as inline SVG — same viewBox, stroke and size for all,
+   so only the figure itself distinguishes them. */
+function shapeSvg(name) {
+  const S = 'stroke="#c9a227" stroke-width="3.5" fill="none" stroke-linejoin="round"';
+  const svg = inner => `<svg viewBox="0 0 100 100" style="width:75vmin;height:75vmin">${inner}</svg>`;
+  switch (name) {
+    case 'line':    return svg(`<line x1="50" y1="12" x2="50" y2="88" stroke="#c9a227" stroke-width="8" stroke-linecap="round"/>`);
+    case 'circle':  return svg(`<circle cx="50" cy="50" r="39" ${S}/>`);
+    case 'square':  return svg(`<rect x="13" y="13" width="74" height="74" ${S}/>`);
+    case 'pentagon':return svg(`<polygon points="50,11 87.8,38.5 73.3,82.9 26.7,82.9 12.2,38.5" ${S}/>`);
+    case 'star':    return svg(`<polygon points="50,8 60,36.2 89.9,37 66.2,55.3 74.7,84 50,67 25.3,84 33.8,55.3 10.1,37 40,36.2" ${S}/>`);
+    case 'hexagon': return svg(`<polygon points="50,10 84.6,30 84.6,70 50,90 15.4,70 15.4,30" ${S}/>`);
+    default:        return '';
+  }
+}
+
+/* Everything about a trial is identical across stimuli: same prompt,
+   same timing. The target is chosen BEFORE anything is shown, and the
+   stimulus is painted in the same tick. */
+function nextTrial() {
+  const s = session;
+  s.trialNo += 1;
+  const stimuli = SETS[activeSet].stimuli;
+  s.target = stimuli[randomIndex(stimuli.length)];
+  heard = null;
+
+  $('trial-status').textContent = '';
+  $('mic-text').textContent = '';
+  micLevelAvg = 0;
+  paintStimulus(s.target);
+
+  s.shownAt = performance.now();
+  listen = 'awaiting';
+  restartResponseTimeout();
+  speak(SETS[activeSet].prompt);
+}
+
+/* A color was spoken. Announce it and open the correction window;
+   the row is only written once the window closes without a "no". */
+function voiceAnswer(colorName, conf) {
+  const s = session;
+  clearTimeout(s.timeout); s.timeout = null;
+  heard = { color: colorName, conf: conf, at: performance.now() };
+  listen = 'confirm';
+  $('trial-status').textContent = `I heard ${colorName}. Recorded.`;
+  speak(`I heard ${colorName}. Recorded.`);
+  clearTimeout(confirmTimer);
+  confirmTimer = setTimeout(confirmTrial, SETTINGS.confirmWindowMs);
+}
+
+function confirmTrial() {
+  const s = session;
+  if (!s || !heard) return;
+  clearTimeout(confirmTimer);
+  // Park the answer and ask for a self-confidence rating: "sure" or
+  // "guess". The row is written once the rating window closes.
+  pendingRating = {
+    color: heard.color,
+    conf: heard.conf,
+    rt: Math.round(heard.at - s.shownAt)
+  };
+  heard = null;
+  listen = 'rating';
+  $('trial-status').textContent = 'Sure, or guess?';
+  speak('Sure, or guess?');
+  clearTimeout(ratingTimer);
+  ratingTimer = setTimeout(() => finishTrial(''), SETTINGS.ratingWindowMs);
+}
+
+/* Write the pending answered trial with its self-rating ("sure" /
+  "guess", or empty if nothing was said), then move on. */
+function finishTrial(rating) {
+  const s = session;
+  if (!s || !pendingRating) return;
+  clearTimeout(ratingTimer);
+  const p = pendingRating;
+  pendingRating = null;
+  listen = 'paused';
+  log(s, p.color, p.rt, 'voice', p.conf, rating)
+    .then(pauseThenNext);
+}
+
+/* "correction" — the recognizer got the wrong answer. The system asks
+   "Please repeat the correct answer." and the next color spoken either
+   replaces the pending guess (still in the confirm window) or rewrites
+   the last logged trial row. */
+async function startCorrection() {
+  const s = session;
+  if (listen === 'confirm') {
+    // The guess hasn't been written yet — just take it back and re-listen.
+    clearTimeout(confirmTimer);
+    heard = null;
+    correcting = { pending: true };
+    $('trial-status').textContent = 'Correction — please repeat the correct answer.';
+    speak('Please repeat the correct answer.');
+    return;
+  }
+  // Otherwise fix the most recent logged trial of this session.
+  const rows = (await dbAll()).filter(r => r.session_id === s.id);
+  if (!rows.length) {
+    $('trial-status').textContent = 'Nothing to correct yet.';
+    speak('There is nothing to correct yet.');
+    return;
+  }
+  const last = rows.reduce((a, b) => (b.id > a.id ? b : a));
+  correcting = { rowId: last.id, trialNo: last.trial_no, target: last.target_color };
+  // If a live trial is running, freeze it so the spoken color isn't eaten
+  // as this trial's answer.
+  if (listen === 'awaiting' && s.timeout) { clearTimeout(s.timeout); s.timeout = null; }
+  $('trial-status').textContent = `Correcting trial ${last.trial_no} — please repeat the correct answer.`;
+  speak('Please repeat the correct answer.');
+}
+
+async function applyCorrection(colorName, conf) {
+  const c = correcting;
+  correcting = null;
+  if (c.pending) {
+    // Same as a fresh spoken answer for the live trial.
+    voiceAnswer(colorName, conf);
+    return;
+  }
+  // Rewrite the logged row: new response, re-evaluated correctness,
+  // confidence of the corrected word.
+  const fields = {
+    response_color: colorName,
+    correct: colorName === c.target,
+    recognizer_confidence: conf
+  };
+  await dbUpdate(c.rowId, fields);
+  const ok = fields.correct ? ' Correct.' : '';
+  $('trial-status').textContent =
+    `Trial ${c.trialNo} updated to ${colorName}.${ok}`;
+  speak(`I heard ${colorName}. Updated.${fields.correct ? ' Correct.' : ''}`);
+  // If a live trial was frozen for the correction, let it continue.
+  if (session && listen === 'awaiting') restartResponseTimeout();
+}
+
+/* "pass" — skip this trial, logged as a pass (never counts as correct). */
+function voicePass() {
+  const s = session;
+  clearTimeout(s.timeout); s.timeout = null;
+  listen = 'paused';
+  $('trial-status').textContent = 'Passed.';
+  speak('Passed.');
+  log(s, 'pass', Math.round(performance.now() - s.shownAt), 'voice', '', '')
+    .then(pauseThenNext);
+}
+
+/* Response timeout: log a "no_response" row and move on. */
+function noResponse() {
+  const s = session;
+  if (!s || listen !== 'awaiting') return;
+  s.timeout = null;
+  listen = 'paused';
+  log(s, 'no_response', SETTINGS.responseTimeoutMs, 'voice', '', '')
+    .then(() => {
+      $('trial-status').textContent = 'No response recorded.';
+      return pauseThenNext();
+    });
+}
+
+function blankStimulus() {
+  $('color-field').style.background = 'var(--bg)';
+  $('glyph').style.display = 'none';
+}
+
+function pauseThenNext() {
+  // Blank the stimulus immediately so it can't linger past the answer.
+  blankStimulus();
+  session.pauseUntil = performance.now() + SETTINGS.pauseMs;
+  tickPause();
+}
+
+function tickPause() {
+  if (sessionPaused) {
+    $('trial-status').textContent = correcting
+      ? 'Correction — please repeat the correct answer.'
+      : 'Paused. Say "continue" to resume.';
+    setTimeout(tickPause, 500);
+    return;
+  }
+  const left = session.pauseUntil - performance.now();
+  if (left <= 0) {
+    $('trial-status').textContent = 'Next test.';
+    setTimeout(() => { if (session) nextTrial(); }, 600);
+    return;
+  }
+  $('trial-status').textContent = `Next test in ${Math.ceil(left / 1000)}…`;
+  setTimeout(tickPause, 250);
+}
+
+/* Pause freezes the current trial (nothing is logged, the guess in the
+   confirm window is discarded, the color is blanked). Resume restores
+   the same trial with a fresh response window. */
+function doPause() {
+  if (!session || sessionPaused) return;
+  const s = session;
+  sessionPaused = true;
+  correcting = null;               // a pause cancels a pending correction
+  if (listen === 'rating' && pendingRating) finishTrial('');  // log unrated
+  if (s.timeout) { clearTimeout(s.timeout); s.timeout = null; }
+  clearTimeout(confirmTimer);
+  if (listen === 'confirm') { heard = null; listen = 'awaiting'; }
+  blankStimulus();
+  $('trial-status').textContent = 'Paused. Say "continue" to resume.';
+  $('pause-button').textContent = 'Continue';
+  speak('Paused. Say continue to resume.');
+}
+
+function doResume() {
+  if (!session || !sessionPaused) return;
+  const s = session;
+  sessionPaused = false;
+  $('pause-button').textContent = 'Pause';
+  if (listen === 'paused') {
+    // Between trials: just restart the inter-trial countdown.
+    s.pauseUntil = performance.now() + SETTINGS.pauseMs;
+    tickPause();
+  } else {
+    // Mid-trial: repaint the same target and re-ask.
+    paintStimulus(s.target);
+    $('trial-status').textContent = '';
+    restartResponseTimeout();
+    speak('Continuing. ' + SETS[activeSet].prompt);
+  }
+}
+
+/* One log row per trial, written to IndexedDB. */
+function log(s, responseName, rtMs, mode, conf, rating) {
+  return dbAdd({
+    session_id: s.id,
+    trial_no: s.trialNo,
+    timestamp: new Date().toISOString(),
+    mode: mode,               // 'voice' (training/test later)
+    set: activeSet,           // 'colors' | '2colors' | 'letters' | 'shapes'
+    target_color: s.target.name,
+    response_color: responseName,
+    correct: responseName === s.target.name,
+    response_time_ms: rtMs,
+    recognizer_confidence: conf,
+    self_confidence: rating   // 'sure' | 'guess' | '' (not said)
+  });
+}
+
+/* ── Session plot — correct/incorrect across trials (inline SVG) ── */
+function renderSessionPlot(rows) {
+  const box = $('session-plot');
+  const n = rows.length;
+  if (!n) { box.textContent = ''; return; }
+
+  const W = 640, padL = 34, padR = 14, padT = 18, padB = 30;
+  const innerW = W - padL - padR;
+  const laneY = padT + 34;                     // single lane, center line
+  const H = laneY + 34;
+  const x = i => padL + (n === 1 ? innerW / 2 : (i * innerW) / (n - 1));
+  const r = Math.max(3, Math.min(7, innerW / n / 2.4));
+
+  const parts = [];
+  parts.push(`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`);
+  parts.push(`<line x1="${padL}" y1="${laneY}" x2="${W - padR}" y2="${laneY}" stroke="#3a332b" stroke-width="1"/>`);
+
+  // Gridline + label every 5 trials (and at the last trial).
+  for (let t = 1; t <= n; t++) {
+    if (t % 5 !== 0 && t !== n) continue;
+    const gx = x(t - 1);
+    parts.push(`<line x1="${gx}" y1="${padT + 6}" x2="${gx}" y2="${laneY + 10}" stroke="#2c261f" stroke-width="1"/>`);
+    parts.push(`<text x="${gx}" y="${H - 8}" fill="#6f665a" font-size="11" text-anchor="middle">${t}</text>`);
+  }
+
+  // One mark per trial: green = correct, red = wrong, gray dash = pass/no response.
+  rows.forEach((row, i) => {
+    const gx = x(i);
+    if (row.correct) {
+      parts.push(`<circle cx="${gx}" cy="${laneY}" r="${r}" fill="#4caf50" stroke="#4caf50"/>`);
+    } else if (row.response_color === 'pass' || row.response_color === 'no_response') {
+      parts.push(`<rect x="${gx - 1.5}" y="${laneY - 7}" width="3" height="14" fill="#6f665a"/>`);
+    } else {
+      parts.push(`<circle cx="${gx}" cy="${laneY}" r="${r}" fill="#e06c5a" stroke="#e06c5a"/>`);
+    }
+  });
+
+  // Legend.
+  const ly = padT + 6;
+  parts.push(`<circle cx="${padL + 4}" cy="${ly}" r="4" fill="#4caf50"/>` +
+             `<text x="${padL + 14}" y="${ly + 4}" fill="#bdb4a3" font-size="11">correct</text>`);
+  parts.push(`<circle cx="${padL + 74}" cy="${ly}" r="4" fill="#e06c5a"/>` +
+             `<text x="${padL + 84}" y="${ly + 4}" fill="#bdb4a3" font-size="11">incorrect</text>`);
+  parts.push(`<rect x="${padL + 152}" y="${ly - 4}" width="3" height="9" fill="#6f665a"/>` +
+             `<text x="${padL + 162}" y="${ly + 4}" fill="#bdb4a3" font-size="11">pass / no response</text>`);
+  parts.push('</svg>');
+  box.innerHTML = parts.join('');
+}
+
+async function endSession() {
+  if (!session) return;
+  if (session.timeout) clearTimeout(session.timeout);
+  clearTimeout(confirmTimer);
+  clearTimeout(ratingTimer);
+  const sid = session.id;
+  // An answered trial still waiting for its rating gets written unrated.
+  if (pendingRating) {
+    const p = pendingRating; pendingRating = null;
+    await log(session, p.color, p.rt, 'voice', p.conf, '');
+  }
+  session = null;
+  listen = 'off';
+  heard = null;
+  sessionPaused = false;
+  correcting = null;
+  await unlockScreen();
+
+  const rows = (await dbAll()).filter(r => r.session_id === sid);
+  const n = rows.length;
+  const hits = rows.filter(r => r.correct).length;
+  const pct = n ? (100 * hits / n).toFixed(1) : '0.0';
+  const trialWord = n === 1 ? 'trial' : 'trials';
+
+  lastSessionId = sid;
+  $('summary').textContent =
+    `${n} ${trialWord}, ${hits} correct (${pct}% — chance is ${(100 * chanceNow()).toFixed(1)}%).`;
+  renderSessionPlot(rows);
+  show('screen-done');
+  speak(`Session complete. ${n} ${trialWord}, ${hits} correct.`);
+}
+
+/* ── Home screen ─────────────────────────────────────────────────── */
+async function refreshHome() {
+  const rows = await dbAll();
+  const sessions = new Set(rows.map(r => r.session_id));
+  $('home-stats').textContent = rows.length
+    ? `${sessions.size} session${sessions.size === 1 ? '' : 's'}, ${rows.length} trial${rows.length === 1 ? '' : 's'} stored on this device.`
+    : 'No trials logged yet.';
+}
+
+/* ── Wire up ─────────────────────────────────────────────────────── */
+// Stimulus-set picker: remember the choice; changes apply to the next
+// session (a running session keeps its set until it ends).
+for (const radio of document.querySelectorAll('#set-picker input[name=set]')) {
+  radio.checked = radio.value === activeSet;
+  radio.addEventListener('change', () => {
+    activeSet = radio.value;
+    localStorage.setItem('mindsight-set', activeSet);
+  });
+}
+$('btn-start').addEventListener('click', startSession);
+$('end-button').addEventListener('click', endSession);
+$('pass-button').addEventListener('click', () => {
+  if (session && !sessionPaused && listen === 'awaiting') voicePass();
+});
+$('pause-button').addEventListener('click', () => {
+  if (!session) return;
+  if (sessionPaused) doResume();
+  else if (listen === 'awaiting' || listen === 'confirm' || listen === 'paused') doPause();
+});
+$('btn-export-session').addEventListener('click', () => {
+  dbAll().then(rows => downloadCSV(`mindsight_${lastSessionId}.csv`,
+    rows.filter(r => r.session_id === lastSessionId)));
+});
+$('btn-export-all').addEventListener('click', () => {
+  dbAll().then(rows => downloadCSV('mindsight_all.csv', rows));
+});
+$('btn-home').addEventListener('click', () => { refreshHome(); show('screen-home'); });
+$('btn-help').addEventListener('click', () => show('screen-help'));
+$('btn-help-back').addEventListener('click', () => show('screen-home'));
+$('btn-help-back2').addEventListener('click', () => show('screen-home'));
+
+refreshHome();
+
+/* ── Offline: register the service worker (companion sw.js) ─────── */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

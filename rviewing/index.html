@@ -1,0 +1,1130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Remote Viewing Trainer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0b1220">
+<style>
+  :root {
+    --accent: #7fd4c5;   /* aurora teal — Remote Viewing's own theme */
+    --ink:  #dde6ec;
+    --dim:  #5f6b7a;
+    --bg:   #0b1220;
+    --line: #1e2a3d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif;
+    line-height: 1.5; -webkit-tap-highlight-color: transparent;
+  }
+  h1 { font-weight: normal; letter-spacing: .08em; color: var(--accent); }
+  h1 .glyph { font-size: 1.1em; }
+  section.screen { display: none; min-height: 100vh; padding: 1.2rem; }
+  section.screen.active { display: block; }
+  .narrow { max-width: 34rem; margin: 0 auto; }
+
+  button {
+    font-family: inherit; font-size: 1rem; cursor: pointer;
+    background: var(--accent); color: #0b1220; border: 0; border-radius: 6px;
+    padding: .7rem 1.3rem; margin: .25rem .25rem .25rem 0;
+  }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  button:disabled { opacity: .45; cursor: default; }
+  .dim { color: var(--dim); }
+  .big { font-size: 1.15rem; }
+
+  /* ── Trial screen ── Two phases share one screen: the description
+     phase (coordinate + impressions box) and the judging phase (a 2x2
+     grid of hidden-target candidates labeled A-D). */
+  #screen-trial { display: none; }
+  #screen-trial.active { display: block; }
+  #pass-button { position: absolute; top: .4rem; left: .4rem;
+    background: rgba(11,18,32,.55); color: var(--ink);
+    font-size: .8rem; padding: .3rem .6rem; border-radius: 6px; }
+  #pause-button { position: absolute; top: .4rem; left: 5.6rem;
+    background: rgba(11,18,32,.55); color: var(--ink);
+    font-size: .8rem; padding: .3rem .6rem; border-radius: 6px; }
+  #end-button { position: absolute; top: .4rem; right: .4rem;
+    background: rgba(11,18,32,.55); color: var(--ink);
+    font-size: .8rem; padding: .3rem .6rem; border-radius: 6px; }
+
+  #trial-wrap { max-width: 40rem; margin: 0 auto; padding-top: 3.2rem; }
+  #trial-prompt, #trial-prompt-j {
+    text-align: center; padding: .5rem 1rem; margin: 0 auto;
+    width: fit-content; font-size: 1.2rem; border-radius: 10px;
+    background: rgba(11, 18, 32, .55); color: var(--ink);
+  }
+  #coordinate {
+    text-align: center; font-size: 2rem; letter-spacing: .3em;
+    color: var(--accent); margin: 4vh 0 .8rem; font-weight: bold;
+  }
+  #impressions {
+    width: 100%; min-height: 9.5rem; resize: vertical;
+    background: rgba(11,18,32,.55); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: .8rem; font-family: inherit; font-size: 1.05rem; line-height: 1.45;
+  }
+  #impressions:focus { outline: 1px solid var(--accent); }
+  #btn-ready { display: block; margin: .9rem auto 0; }
+
+  #cards { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; margin-top: 1rem; }
+  button.card {
+    position: relative; padding: .5rem; margin: 0;
+    background: rgba(11,18,32,.55); border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  button.card:disabled { opacity: 1; cursor: default; }
+  .card .badge {
+    position: absolute; top: .8rem; left: .8rem; z-index: 1;
+    background: #0b1220; color: var(--accent); border: 1px solid var(--accent);
+    border-radius: 6px; padding: 0 .55rem; font-size: 1.05rem; line-height: 1.5;
+  }
+  .card .art svg { width: 100%; height: auto; display: block; border-radius: 6px; }
+  .card.is-correct { outline: 4px solid #4caf50; outline-offset: 3px; }
+  .card.is-wrong   { outline: 4px solid #e06c5a; outline-offset: 3px; }
+
+  #trial-status { text-align: center; min-height: 1.6em; margin-top: .9rem;
+    padding: .2rem 1rem; width: fit-content; margin-inline: auto;
+    border-radius: 10px; background: rgba(11, 18, 32, .55); color: var(--ink); }
+  #session-plot svg { width: 100%; height: auto; display: block; margin-top: 1rem; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════ HOME ══════════════════ -->
+<section id="screen-home" class="screen active">
+  <div class="narrow">
+    <h1><span class="glyph">&#9678;</span> Remote Viewing</h1>
+    <p>Perceive a hidden target. Each trial: a coordinate is given, a target is
+       chosen and shown <em>nowhere</em>. Write the impressions you receive,
+       then judge which of four images you were viewing.
+       <span class="dim">Voice-driven — say &ldquo;a&rdquo;, &ldquo;b&rdquo;,
+       &ldquo;c&rdquo; or &ldquo;d&rdquo; to judge, or &ldquo;repeat&rdquo;,
+       &ldquo;pass&rdquo;, &ldquo;pause&rdquo;, &ldquo;continue&rdquo;,
+       &ldquo;correction&rdquo;, &ldquo;finished&rdquo;.</span></p>
+    <p class="dim">Chance is 25% (1 of 4). Feedback is always shown — the
+       target is revealed after every judgment.</p>
+    <p>
+      <button id="btn-start" class="big">Start session</button>
+      <button id="btn-export-all" class="ghost">Export all sessions (CSV)</button>
+    </p>
+    <p id="voice-status" class="dim"></p>
+    <p id="home-stats" class="dim"></p>
+  </div>
+</section>
+
+<!-- ══════════════════ TRIAL ══════════════════ -->
+<section id="screen-trial" class="screen">
+  <button id="pass-button">Pass trial</button>
+  <button id="pause-button">Pause</button>
+  <button id="end-button">End session</button>
+
+  <div id="trial-wrap">
+    <!-- Phase 1: description -->
+    <div id="description-view">
+      <div id="coordinate"></div>
+      <div id="trial-prompt">Target locked. Describe what you perceive.</div>
+      <p></p>
+      <textarea id="impressions" placeholder="Write your impressions here — gestalts, textures, colors, sounds, any sense of the place…"></textarea>
+      <button id="btn-ready" class="big">Ready to judge</button>
+    </div>
+
+    <!-- Phase 2: judging -->
+    <div id="judging-view" style="display:none">
+      <div id="trial-prompt-j">Which image were you viewing?</div>
+      <div id="cards"></div>
+    </div>
+
+    <div id="trial-status"></div>
+  </div>
+</section>
+
+<!-- ══════════════════ SESSION DONE ══════════════════ -->
+<section id="screen-done" class="screen">
+  <div class="narrow">
+    <h1>Session complete</h1>
+    <p id="summary" class="big"></p>
+    <p>
+      <button id="btn-export-session">Export this session (CSV)</button>
+      <button id="btn-home" class="ghost">Home</button>
+    </p>
+    <div id="session-plot"></div>
+  </div>
+</section>
+
+<script src="lib/voskletto.js"></script>
+<script>
+'use strict';
+
+/* ══════════════════════════════════════════════════════════════════
+   PROTOCOL — a forced-choice remote-viewing drill, fully offline.
+
+   Each trial:
+     1. A 4-digit coordinate is given; a target image is chosen from
+        the pool and never shown.
+     2. Description phase: the viewer types impressions (RV tradition
+        is to write; the restricted speech model can't take free-form
+        dictation, so the pen-and-paper habit lives on here).
+     3. Judging phase: four images appear (target + 3 decoys, shuffled)
+        labeled A-D. The viewer picks one — spoken letter or tap.
+     4. Feedback: the true target is highlighted; hits are logged
+        against a 25% chance baseline.
+
+   The speech model ships next to this page and its vocabulary covers
+   all 26 letters plus the command words, so judging stays voice-only.
+   ══════════════════════════════════════════════════════════════════ */
+const LETTERS = ['a', 'b', 'c', 'd'];
+const CHANCE = 1 / LETTERS.length;              // 25%
+
+const SETTINGS = {
+  pauseMs: 6000,             // feedback stays visible for this long
+  confirmWindowMs: 3000,     // after "I heard A", time to say "no"/"repeat"
+  ratingWindowMs: 6000       // time to say "sure" or "guess" after judging
+};
+
+/* ── Target pool — 16 flat SVG scenes, no image files needed ────── */
+const scene = inner => `<svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+
+function pine(x, base, h, w, fill) {
+  return `<polygon points="${x},${base - h} ${x - w / 2},${base - h * 0.35} ${x + w / 2},${base - h * 0.35}" fill="${fill}"/>` +
+         `<polygon points="${x},${base - h * 0.62} ${x - w * 0.42},${base} ${x + w * 0.42},${base}" fill="${fill}"/>`;
+}
+
+function citySvg() {
+  let b = `<rect width="320" height="200" fill="#1c2338"/><circle cx="264" cy="40" r="18" fill="#e8e2cf"/>`;
+  const bl = [{x:8,w:34,h:90},{x:48,w:40,h:120},{x:94,w:30,h:70},{x:130,w:44,h:150},
+              {x:180,w:34,h:100},{x:220,w:46,h:135},{x:272,w:36,h:80}];
+  for (const d of bl) {
+    b += `<rect x="${d.x}" y="${200 - d.h}" width="${d.w}" height="${d.h}" fill="#2c3752"/>`;
+    for (let wy = 200 - d.h + 10; wy < 194; wy += 14)
+      for (let wx = d.x + 6; wx < d.x + d.w - 8; wx += 12)
+        b += `<rect x="${wx}" y="${wy}" width="5" height="7" fill="#f2d47c" opacity="0.85"/>`;
+  }
+  return scene(b);
+}
+
+function forestSvg() {
+  let b = `<rect width="320" height="200" fill="#cfe3d6"/><rect y="150" width="320" height="50" fill="#2f5236"/>`;
+  const trees = [[26,150,58,44,'#1d4028'],[70,150,74,52,'#24502f'],[128,150,64,46,'#1d4028'],
+                 [180,150,84,58,'#2a5a37'],[244,150,62,44,'#1d4028'],[296,150,52,38,'#24502f']];
+  for (const [x, base, h, w, f] of trees) b += pine(x, base, h, w, f);
+  return scene(b);
+}
+
+function snowSvg() {
+  let f = '';
+  for (let i = 0; i < 16; i++)
+    f += `<circle cx="${(i * 61 + 13) % 318}" cy="${(i * 37 + 9) % 150}" r="${(i % 3) + 1.4}" fill="#fff" opacity="0.85"/>`;
+  return scene(
+    `<rect width="320" height="200" fill="#dfe9f2"/>` + f +
+    `<ellipse cx="60" cy="160" rx="90" ry="26" fill="#f4f7fa"/>` +
+    `<ellipse cx="260" cy="170" rx="110" ry="30" fill="#eef3f8"/>` +
+    `<polygon points="160,118 128,168 192,168" fill="#b0392b"/>` +
+    `<polygon points="160,140 148,168 172,168" fill="#4a2018"/>`
+  );
+}
+
+function planetSvg() {
+  let st = '';
+  for (let i = 0; i < 18; i++)
+    st += `<circle cx="${(i * 53 + 17) % 318}" cy="${(i * 29 + 13) % 198}" r="${(i % 3) + 1}" fill="#fff" opacity="${(0.35 + (i % 5) / 10).toFixed(2)}"/>`;
+  return scene(
+    `<rect width="320" height="200" fill="#0d1024"/>` + st +
+    `<circle cx="160" cy="110" r="52" fill="#d98c5f"/>` +
+    `<path d="M116,96 Q160,84 204,96" stroke="#c47a4a" stroke-width="7" fill="none"/>` +
+    `<path d="M110,124 Q160,136 210,124" stroke="#b56a3e" stroke-width="7" fill="none"/>` +
+    `<ellipse cx="160" cy="112" rx="88" ry="18" fill="none" stroke="#e8c88f" stroke-width="6" transform="rotate(-18 160 112)"/>`
+  );
+}
+
+const TARGETS = [
+  { name: 'mountain', svg: scene(
+      `<rect width="320" height="200" fill="#9fc3e4"/>` +
+      `<circle cx="262" cy="44" r="22" fill="#f7ecc9"/>` +
+      `<polygon points="0,200 84,64 168,200" fill="#7d8aa0"/>` +
+      `<polygon points="190,200 262,30 320,140 320,200" fill="#5e6a80"/>` +
+      `<polygon points="244,68 262,30 280,68 268,58 256,72" fill="#f4f4f4"/>` +
+      `<polygon points="-20,200 58,120 136,200" fill="#47525f"/>`) },
+  { name: 'ocean', svg: scene(
+      `<rect width="320" height="86" fill="#cfe6f2"/>` +
+      `<rect y="86" width="320" height="114" fill="#1e6fa8"/>` +
+      `<polygon points="196,52 214,92 178,92" fill="#f5f5f5"/>` +
+      `<rect x="182" y="92" width="30" height="8" rx="3" fill="#5a3d2b"/>` +
+      `<path d="M0,110 Q40,100 80,110 T160,110 T240,110 T320,110" stroke="#7db8dc" stroke-width="4" fill="none"/>` +
+      `<path d="M0,140 Q40,130 80,140 T160,140 T240,140 T320,140" stroke="#5aa3cf" stroke-width="4" fill="none"/>` +
+      `<path d="M0,168 Q40,158 80,168 T160,168 T240,168 T320,168" stroke="#3f8ab8" stroke-width="4" fill="none"/>`) },
+  { name: 'desert', svg: scene(
+      `<rect width="320" height="200" fill="#f6d998"/>` +
+      `<circle cx="70" cy="52" r="24" fill="#f2b45c"/>` +
+      `<path d="M0,140 Q80,110 160,140 T320,140 L320,200 L0,200 Z" fill="#e5b366"/>` +
+      `<path d="M0,170 Q100,150 200,170 T320,168 L320,200 L0,200 Z" fill="#cf9a4e"/>` +
+      `<rect x="254" y="120" width="10" height="36" rx="5" fill="#3f7a3f"/>` +
+      `<ellipse cx="259" cy="128" rx="8" ry="5" fill="#3f7a3f"/>`) },
+  { name: 'forest', svg: forestSvg() },
+  { name: 'city', svg: citySvg() },
+  { name: 'bridge', svg: scene(
+      `<rect width="320" height="200" fill="#f0b57e"/>` +
+      `<circle cx="46" cy="52" r="18" fill="#f9e2b8"/>` +
+      `<rect y="150" width="320" height="50" fill="#33566e"/>` +
+      `<rect x="40" y="70" width="10" height="90" fill="#4a3f33"/>` +
+      `<rect x="270" y="70" width="10" height="90" fill="#4a3f33"/>` +
+      `<rect x="30" y="140" width="260" height="7" fill="#4a3f33"/>` +
+      `<path d="M45,74 Q160,120 275,74" stroke="#3a3128" stroke-width="3" fill="none"/>` +
+      `<line x1="70" y1="78" x2="70" y2="140" stroke="#3a3128" stroke-width="2"/>` +
+      `<line x1="110" y1="92" x2="110" y2="140" stroke="#3a3128" stroke-width="2"/>` +
+      `<line x1="150" y1="99" x2="150" y2="140" stroke="#3a3128" stroke-width="2"/>` +
+      `<line x1="190" y1="99" x2="190" y2="140" stroke="#3a3128" stroke-width="2"/>` +
+      `<line x1="230" y1="92" x2="230" y2="140" stroke="#3a3128" stroke-width="2"/>`) },
+  { name: 'waterfall', svg: scene(
+      `<rect width="320" height="200" fill="#a9c9d8"/>` +
+      `<rect width="320" height="28" fill="#3f7a4a"/>` +
+      `<polygon points="0,28 118,44 96,200 0,200" fill="#4f5d4f"/>` +
+      `<polygon points="320,28 202,44 224,200 320,200" fill="#43524a"/>` +
+      `<rect x="120" y="40" width="26" height="140" fill="#dff1f5"/>` +
+      `<rect x="152" y="40" width="18" height="140" fill="#cfe6ee"/>` +
+      `<rect x="176" y="40" width="22" height="140" fill="#dff1f5"/>` +
+      `<ellipse cx="160" cy="182" rx="72" ry="15" fill="#bfe0ea"/>`) },
+  { name: 'volcano', svg: scene(
+      `<rect width="320" height="200" fill="#332632"/>` +
+      `<circle cx="120" cy="44" r="10" fill="#c9b8a8" opacity="0.6"/>` +
+      `<circle cx="150" cy="36" r="14" fill="#a89888" opacity="0.5"/>` +
+      `<circle cx="184" cy="42" r="11" fill="#8a7c70" opacity="0.4"/>` +
+      `<polygon points="24,200 160,66 296,200" fill="#4a3c40"/>` +
+      `<ellipse cx="160" cy="68" rx="28" ry="9" fill="#e05a2b"/>` +
+      `<path d="M148,76 Q138,130 128,200" stroke="#f08a3c" stroke-width="7" fill="none"/>` +
+      `<path d="M172,76 Q184,140 194,200" stroke="#e86a2f" stroke-width="6" fill="none"/>`) },
+  { name: 'snow', svg: snowSvg() },
+  { name: 'island', svg: scene(
+      `<rect width="320" height="70" fill="#d9f0f6"/>` +
+      `<rect y="70" width="320" height="130" fill="#2fb3c9"/>` +
+      `<ellipse cx="160" cy="152" rx="92" ry="30" fill="#ecd9a0"/>` +
+      `<path d="M176,140 Q170,108 184,84" stroke="#8a5a34" stroke-width="8" fill="none"/>` +
+      `<path d="M184,84 Q160,72 138,80" stroke="#2f7a3f" stroke-width="7" fill="none"/>` +
+      `<path d="M184,84 Q208,70 226,82" stroke="#2f7a3f" stroke-width="7" fill="none"/>` +
+      `<path d="M184,84 Q176,62 156,58" stroke="#3f9a4f" stroke-width="7" fill="none"/>` +
+      `<path d="M184,84 Q198,62 218,64" stroke="#3f9a4f" stroke-width="7" fill="none"/>`) },
+  { name: 'pyramid', svg: scene(
+      `<rect width="320" height="200" fill="#f3d98a"/>` +
+      `<circle cx="272" cy="46" r="20" fill="#f7ecc9"/>` +
+      `<path d="M0,158 Q160,138 320,158 L320,200 L0,200 Z" fill="#dfb872"/>` +
+      `<polygon points="60,168 152,64 244,168" fill="#d9a55e"/>` +
+      `<polygon points="152,64 244,168 152,168" fill="#b98647"/>` +
+      `<polygon points="228,152 274,104 316,152" fill="#c9974f"/>`) },
+  { name: 'castle', svg: scene(
+      `<rect width="320" height="200" fill="#b9cfdf"/>` +
+      `<circle cx="58" cy="42" r="16" fill="#f2e6c8"/>` +
+      `<polygon points="-10,200 160,118 330,200" fill="#4c7a4c"/>` +
+      `<rect x="104" y="148" width="112" height="52" fill="#8b8f98"/>` +
+      `<rect x="104" y="140" width="14" height="10" fill="#8b8f98"/>` +
+      `<rect x="126" y="140" width="14" height="10" fill="#8b8f98"/>` +
+      `<rect x="148" y="140" width="14" height="10" fill="#8b8f98"/>` +
+      `<rect x="170" y="140" width="14" height="10" fill="#8b8f98"/>` +
+      `<rect x="192" y="140" width="14" height="10" fill="#8b8f98"/>` +
+      `<rect x="96" y="112" width="24" height="46" fill="#9aa0a8"/>` +
+      `<rect x="200" y="112" width="24" height="46" fill="#9aa0a8"/>` +
+      `<polygon points="94,112 108,92 122,112" fill="#a3332b"/>` +
+      `<polygon points="198,112 212,92 226,112" fill="#a3332b"/>` +
+      `<polygon points="148,200 160,178 172,200" fill="#4a2018"/>`) },
+  { name: 'canyon', svg: scene(
+      `<rect width="320" height="200" fill="#f6e3c0"/>` +
+      `<polygon points="0,0 100,34 66,200 0,200" fill="#b7654a"/>` +
+      `<polygon points="320,0 220,34 254,200 320,200" fill="#9c4f38"/>` +
+      `<path d="M0,120 L88,150 66,200 0,200 Z" fill="#a25540"/>` +
+      `<path d="M320,120 L232,150 254,200 320,200 Z" fill="#8a4430"/>` +
+      `<path d="M160,0 Q138,60 160,120 Q182,160 160,200" stroke="#3f7fae" stroke-width="30" fill="none"/>`) },
+  { name: 'lighthouse', svg: scene(
+      `<rect width="320" height="200" fill="#e3ecf1"/>` +
+      `<rect y="130" width="320" height="70" fill="#2e638e"/>` +
+      `<polygon points="0,160 70,130 130,168 0,200" fill="#3a3f45"/>` +
+      `<polygon points="320,150 250,128 200,170 320,200" fill="#33383d"/>` +
+      `<rect x="146" y="76" width="28" height="60" fill="#f2ede2"/>` +
+      `<rect x="146" y="88" width="28" height="10" fill="#b0392b"/>` +
+      `<rect x="146" y="108" width="28" height="10" fill="#b0392b"/>` +
+      `<rect x="150" y="60" width="20" height="16" fill="#f7d67c"/>` +
+      `<polygon points="146,60 160,46 174,60" fill="#b0392b"/>` +
+      `<polygon points="150,68 60,56 60,80" fill="#f7d67c" opacity="0.5"/>` +
+      `<polygon points="170,68 262,56 262,80" fill="#f7d67c" opacity="0.5"/>`) },
+  { name: 'farm', svg: scene(
+      `<rect width="320" height="110" fill="#cfe6f5"/>` +
+      `<circle cx="270" cy="40" r="18" fill="#f7ecc9"/>` +
+      `<rect y="110" width="320" height="14" fill="#6f9d57"/>` +
+      `<rect y="124" width="320" height="20" fill="#5a8a4a"/>` +
+      `<rect y="144" width="320" height="56" fill="#6f9d57"/>` +
+      `<rect x="70" y="120" width="70" height="42" fill="#a3392b"/>` +
+      `<polygon points="62,120 105,92 148,120" fill="#7a2a20"/>` +
+      `<rect x="94" y="136" width="22" height="26" fill="#4a2018"/>` +
+      `<line x1="200" y1="170" x2="200" y2="128" stroke="#5a3d2b" stroke-width="4"/>` +
+      `<line x1="216" y1="170" x2="216" y2="128" stroke="#5a3d2b" stroke-width="4"/>` +
+      `<line x1="192" y1="132" x2="224" y2="132" stroke="#5a3d2b" stroke-width="4"/>` +
+      `<line x1="192" y1="150" x2="224" y2="150" stroke="#5a3d2b" stroke-width="4"/>`) },
+  { name: 'planet', svg: planetSvg() },
+];
+
+const TARGET_BY_NAME = Object.fromEntries(TARGETS.map(t => [t.name, t]));
+
+/* ── The words the recognizer is allowed to return — nothing else.
+   The restricted vocabulary is baked into the speech model itself
+   (it covers all 26 letters plus our command words), so the
+   recognizer cannot emit anything outside that list. "!SIL" and
+   "[int]" style fillers also appear in transcripts and are ignored. */
+const COMMAND_WORDS = ['no', 'repeat', 'pass', 'finished', 'pause', 'continue', 'correction', 'correct', 'sure', 'guess'];
+const GRAMMAR_WORDS = () => LETTERS.concat(COMMAND_WORDS);
+
+/* ── Randomness — crypto.getRandomValues with rejection sampling. */
+function randomIndex(n) {
+  const max = 256 - (256 % n);
+  const buf = new Uint8Array(1);
+  let v;
+  do { crypto.getRandomValues(buf); v = buf[0]; } while (v >= max);
+  return v % n;
+}
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomIndex(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ── IndexedDB — one object store, one row per trial. ──────────── */
+const DB_NAME = 'rviewing', DB_VERSION = 1, STORE = 'trials';
+const CSV_FIELDS = ['session_id', 'trial_no', 'timestamp', 'target_id', 'target_name',
+  'description', 'judged_letter', 'judged_name', 'correct', 'response_time_ms',
+  'description_ms', 'recognizer_confidence', 'self_confidence'];
+
+let dbPromise = null;
+function openDB() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return dbPromise;
+}
+function dbAll() {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  }));
+}
+function dbAdd(row) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).add(row);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  }));
+}
+function dbUpdate(id, fields) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const req = tx.objectStore(STORE).get(id);
+    req.onsuccess = () => {
+      const row = req.result;
+      if (!row) { reject(new Error('row not found')); return; }
+      Object.assign(row, fields);
+      tx.objectStore(STORE).put(row);
+    };
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  }));
+}
+
+/* ── CSV export ─────────────────────────────────────────────────── */
+function toCSV(rows) {
+  const esc = v => {
+    v = String(v ?? '').replace(/\r/g, '');
+    return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  };
+  const lines = [CSV_FIELDS.join(',')];
+  for (const r of rows)
+    lines.push(CSV_FIELDS.map(f => esc(r[f])).join(','));
+  return lines.join('\n') + '\n';
+}
+function downloadCSV(filename, rows) {
+  const blob = new Blob([toCSV(rows)], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ── Screen Wake Lock ───────────────────────────────────────────── */
+let wakeLock = null;
+async function lockScreen() {
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* not supported */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && session && wakeLock === null) lockScreen();
+});
+async function unlockScreen() {
+  if (wakeLock) { try { await wakeLock.release(); } catch (e) {} wakeLock = null; }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SPEECH OUTPUT — browser speechSynthesis (same as MindSight).
+   Recognition results that arrive while we're talking are ignored.
+   ══════════════════════════════════════════════════════════════════ */
+let ttsVoice = null;
+let speaking = false;
+let speakGrace = null;
+
+function pickVoice() {
+  const voices = speechSynthesis.getVoices();
+  ttsVoice =
+    voices.find(v => /en[-_]US/i.test(v.lang) && /google/i.test(v.name)) ||
+    voices.find(v => /^en/i.test(v.lang)) ||
+    null;
+}
+if ('speechSynthesis' in window) {
+  pickVoice();
+  speechSynthesis.onvoiceschanged = pickVoice;
+}
+function speak(text) {
+  return new Promise(resolve => {
+    if (!('speechSynthesis' in window)) { resolve(); return; }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    if (ttsVoice) { u.voice = ttsVoice; u.lang = ttsVoice.lang; }
+    else u.lang = 'en-US';
+    speaking = true;
+    u.onend = u.onerror = () => {
+      speaking = false;
+      clearTimeout(speakGrace);
+      speakGrace = setTimeout(() => { speakGrace = null; }, 250);
+      resolve();
+    };
+    speechSynthesis.speak(u);
+  });
+}
+const micMuted = () => speaking || speakGrace !== null;
+
+/* ══════════════════════════════════════════════════════════════════
+   VOICE INPUT — voskletto (modern Vosk WASM), fully offline. Same
+   stack as MindSight: the restricted model ships next to this page,
+   cached in Cache Storage after the first download; the wasm memory
+   is a SharedArrayBuffer, so the server must send COOP/COEP headers.
+   Without a microphone everything still works via the on-screen
+   buttons and the impressions text box.
+   ══════════════════════════════════════════════════════════════════ */
+let voskMod = null, voiceModel = null, recognizer = null, audioContext = null;
+let transferer = null;
+let voiceReady = false, voiceFailed = false;
+
+const MODEL_URL = 'model-en-us-restricted-v9.tar.gz';
+const MODEL_PATH = 'en-us-restricted';
+const MODEL_ID = 'v9';
+
+async function seedModelCache() {
+  const key = new URL(MODEL_PATH + '?' + MODEL_ID, location.href).toString();
+  const cache = await caches.open('voskletto');
+  for (const k of await cache.keys()) {
+    if (new URL(k.url).pathname === new URL(key).pathname) await cache.delete(k);
+  }
+  const res = await fetch(MODEL_URL, { cache: 'no-store' });
+  if (!res.ok) throw new Error('model fetch failed: ' + res.status);
+  const tarBytes = await new Response(
+    res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  await cache.put(key, new Response(tarBytes));
+}
+
+async function initVoice() {
+  if (voiceReady || voiceFailed) return voiceReady;
+  const status = $('voice-status');
+  try {
+    status.textContent = 'Waiting for microphone permission…';
+    if (!navigator.mediaDevices) throw new Error('no microphone access on this connection');
+
+    const micStream = await navigator.mediaDevices.getUserMedia({
+      video: false,
+      audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 }
+    });
+
+    status.textContent = 'Loading speech model (first run downloads ~30 MB)…';
+    await seedModelCache();
+    voskMod = await loadVoskletto();
+    voiceModel = await voskMod.createModel(
+      new URL(MODEL_URL, location.href).toString(), MODEL_PATH, MODEL_ID);
+
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    // No grammar argument: the vocabulary restriction is built into
+    // the model itself, so the recognizer only returns our words.
+    recognizer = await voskMod.createRecognizer(voiceModel, audioContext.sampleRate);
+    recognizer.setWords(true);
+    recognizer.addEventListener('result', ev => onHeard({ result: ev.detail }));
+    recognizer.addEventListener('error', ev => {
+      ev.preventDefault();
+      console.warn('recognizer:', ev.detail && ev.detail.message);
+    });
+
+    const source = audioContext.createMediaStreamSource(micStream);
+    transferer = await voskMod.createTransferer(audioContext, 8192);
+    transferer.port.onmessage = ev => recognizer.acceptWaveform(ev.data);
+    source.connect(transferer);
+    if (audioContext.state === 'suspended') audioContext.resume();
+
+    voiceReady = true;
+    status.textContent = 'Voice ready. Say a letter to judge, or "repeat", "pass", "pause", "continue", "correction", "finished".';
+  } catch (err) {
+    voiceFailed = true;
+    status.textContent = 'Voice unavailable (' + (err && err.message || err) +
+                         '). Judging still works with the on-screen buttons — reload to retry voice.';
+  }
+  return voiceReady;
+}
+
+/* Pull the intended word out of a recognizer result: exact tokens
+   first, then whole-word substrings as a looser fallback. */
+function heardWord(message) {
+  const text = ((message.result && message.result.text) || '').toLowerCase();
+  const tokens = text.split(/\s+/).filter(Boolean);
+  const candidates = GRAMMAR_WORDS();
+  for (const t of tokens) if (candidates.includes(t)) return t;
+  for (const w of candidates) if (text.includes(w)) return w;
+  return null;
+}
+function wordConf(message, word) {
+  const words = (message.result && message.result.result) || [];
+  const hit = words.find(r => r.word === word);
+  return hit ? hit.conf.toFixed(4) : '';
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   TRIAL FLOW
+
+   trialPhase: 'description' — coordinate given, viewer writes impressions
+               'judging'    — four cards shown, waiting for a letter
+               'confirm'    — a letter was heard; window to say "no"
+               'rating'     — "sure" or "guess" self-rating window
+               'feedback'   — target revealed, countdown to next trial
+               'off'        — no session
+   ══════════════════════════════════════════════════════════════════ */
+let session = null;      // { id, trialNo, target, cards, coords, startAt, cardsAt, ... }
+let lastSessionId = null;
+let trialPhase = 'off';
+let heard = null;        // { letter, conf, at } — the pending voiced letter
+let confirmTimer = null;
+let ratingTimer = null;
+let sessionPaused = false;
+let correcting = null;   // null or { rowId, trialNo, target, cards }
+let pendingRating = null; // { letter, conf, rt }
+
+function newSessionId() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}` +
+                `_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  return `s${stamp}_${Math.floor(Math.random() * 1e6).toString(36)}`;
+}
+
+/* ── UI helpers ──────────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+function show(screenId) {
+  for (const s of document.querySelectorAll('section.screen')) s.classList.remove('active');
+  $(screenId).classList.add('active');
+}
+
+/* ── Session lifecycle ──────────────────────────────────────────── */
+async function startSession() {
+  if (session) return;
+  $('btn-start').disabled = true;
+  await initVoice();               // first run: model download + mic permission
+  $('btn-start').disabled = false;
+  session = { id: newSessionId(), trialNo: 0, lastResult: '' };
+  await lockScreen();
+  show('screen-trial');
+  nextTrial();
+}
+
+/* The target is chosen BEFORE anything is shown; the coordinate is
+   only a pointer to it, never a hint. Decoys are drawn from the rest
+   of the pool and all four cards are shuffled. */
+function nextTrial() {
+  const s = session;
+  s.trialNo += 1;
+  s.target = TARGETS[randomIndex(TARGETS.length)];
+  const others = TARGETS.filter(t => t !== s.target);
+  s.cards = shuffle([s.target].concat(shuffle(others).slice(0, 3)));
+  s.coords = [0, 0, 0, 0].map(() => randomIndex(10));
+  s.descriptionText = '';
+  s.descriptionMs = null;
+  s.lastResult = '';
+  heard = null;
+
+  trialPhase = 'description';
+  s.startAt = performance.now();
+  $('coordinate').textContent = 'TARGET ' + s.coords.join(' ');
+  $('impressions').value = '';
+  $('impressions').disabled = false;
+  $('description-view').style.display = '';
+  $('judging-view').style.display = 'none';
+  $('cards').innerHTML = '';
+  $('trial-status').textContent = '';
+  speakTrialPrompt();
+}
+
+function speakTrialPrompt() {
+  speak('Target ' + session.coords.join(', ') + '. Describe what you perceive.');
+}
+
+/* Description done — freeze the text, show the four candidates. */
+function readyToJudge() {
+  const s = session;
+  if (!s || trialPhase !== 'description' || sessionPaused || correcting) return;
+  s.descriptionText = $('impressions').value.trim();
+  s.descriptionMs = Math.round(performance.now() - s.startAt);
+  $('impressions').disabled = true;
+  $('description-view').style.display = 'none';
+  $('judging-view').style.display = '';
+  renderCards(s.cards);
+  trialPhase = 'judging';
+  s.cardsAt = performance.now();
+  $('trial-status').textContent = 'Which image were you viewing? Say a letter, or tap.';
+  speak('Which image were you viewing? Say A, B, C, or D.');
+}
+
+/* The four candidates as tappable cards. `cards` entries are target
+   objects here, or plain names when re-rendering a logged trial for
+   a correction. */
+function renderCards(cards) {
+  const box = $('cards');
+  box.innerHTML = '';
+  cards.forEach((c, i) => {
+    const t = typeof c === 'string' ? TARGET_BY_NAME[c] : c;
+    const b = document.createElement('button');
+    b.className = 'card';
+    b.innerHTML = `<span class="badge">${LETTERS[i].toUpperCase()}</span><span class="art">${t.svg}</span>`;
+    b.addEventListener('click', () => {
+      if (sessionPaused) return;
+      if (correcting) { applyCorrection(LETTERS[i], ''); return; }
+      if (!session) return;
+      if (trialPhase === 'judging' || trialPhase === 'confirm') chooseLetter(LETTERS[i], '');
+    });
+    box.appendChild(b);
+  });
+}
+
+/* Green ring on the true target; red ring on a wrong choice. */
+function highlightCards(cards, targetName, chosenLetter, correct) {
+  [...$('cards').children].forEach((b, i) => {
+    b.disabled = true;
+    const name = typeof cards[i] === 'string' ? cards[i] : cards[i].name;
+    if (name === targetName) b.classList.add('is-correct');
+    else if (chosenLetter && LETTERS[i] === chosenLetter && !correct) b.classList.add('is-wrong');
+  });
+}
+
+/* A letter was spoken or tapped. Announce it and open the take-back
+   window; the row is only written once that window closes. */
+function chooseLetter(letter, conf) {
+  const s = session;
+  if (!s) return;
+  heard = { letter: letter, conf: conf, at: performance.now() };
+  trialPhase = 'confirm';
+  $('trial-status').textContent = `I heard ${letter.toUpperCase()}. Recorded.`;
+  speak(`I heard ${letter}. Recorded.`);
+  clearTimeout(confirmTimer);
+  confirmTimer = setTimeout(confirmChoice, SETTINGS.confirmWindowMs);
+}
+
+function confirmChoice() {
+  const s = session;
+  if (!s || !heard) return;
+  clearTimeout(confirmTimer);
+  pendingRating = {
+    letter: heard.letter,
+    conf: heard.conf,
+    rt: Math.round(heard.at - s.cardsAt)
+  };
+  heard = null;
+  trialPhase = 'rating';
+  $('trial-status').textContent = 'Sure, or guess?';
+  speak('Sure, or guess?');
+  clearTimeout(ratingTimer);
+  ratingTimer = setTimeout(() => finishTrial(''), SETTINGS.ratingWindowMs);
+}
+
+/* Write the judged trial with its self-rating ("sure"/"guess", or
+   empty if nothing was said), then reveal the target. */
+function finishTrial(rating) {
+  const s = session;
+  if (!s || !pendingRating) return;
+  clearTimeout(ratingTimer);
+  const p = pendingRating;
+  pendingRating = null;
+  trialPhase = 'feedback';
+  const chosen = s.cards[LETTERS.indexOf(p.letter)];
+  const correct = chosen.name === s.target.name;
+  logRow(s, {
+    judged_letter: p.letter,
+    judged_name: chosen.name,
+    correct: correct,
+    response_time_ms: p.rt,
+    recognizer_confidence: p.conf,
+    self_confidence: rating
+  }).then(() => {
+    showFeedback(p.letter, correct, false);
+    pauseThenNext();
+  });
+}
+
+/* Feedback is the whole point of the drill: always reveal. */
+function showFeedback(chosenLetter, correct, passed) {
+  const s = session;
+  highlightCards(s.cards, s.target.name, chosenLetter, correct);
+  s.lastResult = `The target was ${s.target.name}.` +
+    (passed ? '' : correct ? ' Correct.' : ' Incorrect.');
+  $('trial-status').textContent = s.lastResult;
+  speak(`The target was ${s.target.name}.` + (passed ? '' : correct ? ' Correct.' : ''));
+}
+
+/* "pass" — skip the judgment, but still reveal the target. */
+function voicePass() {
+  const s = session;
+  trialPhase = 'feedback';
+  logRow(s, {
+    judged_letter: '',
+    judged_name: 'pass',
+    correct: false,
+    response_time_ms: Math.round(performance.now() - (s.cardsAt || s.startAt)),
+    recognizer_confidence: '',
+    self_confidence: ''
+  }).then(() => {
+    if ($('judging-view').style.display === 'none') {
+      // Passed during description — bring the cards up for feedback.
+      $('description-view').style.display = 'none';
+      $('judging-view').style.display = '';
+      renderCards(s.cards);
+    }
+    showFeedback(null, false, true);
+    speak('Passed.');
+    pauseThenNext();
+  });
+}
+
+/* Misheard: take the guess back, listen again — nothing logged. */
+function takeBack() {
+  clearTimeout(confirmTimer);
+  heard = null;
+  trialPhase = 'judging';
+  $('trial-status').textContent = "Let's try again.";
+  speak("Let's try again. Say A, B, C, or D.");
+}
+
+/* The answer wasn't logged yet — take the rating back and re-judge. */
+function takeBackRating() {
+  clearTimeout(ratingTimer);
+  pendingRating = null;
+  trialPhase = 'judging';
+  $('trial-status').textContent = 'Correction — please repeat the correct letter.';
+  speak('Please repeat the correct answer.');
+}
+
+/* "correction" for an already-logged trial: re-show its cards; the
+   next letter spoken (or tapped) rewrites the row. */
+async function startCorrection() {
+  const s = session;
+  if (trialPhase === 'confirm') { takeBack(); return; }
+  if (trialPhase === 'rating') { takeBackRating(); return; }
+  const rows = (await dbAll()).filter(r => r.session_id === s.id);
+  if (!rows.length) {
+    $('trial-status').textContent = 'Nothing to correct yet.';
+    speak('There is nothing to correct yet.');
+    return;
+  }
+  const last = rows.reduce((a, b) => (b.id > a.id ? b : a));
+  correcting = { rowId: last.id, trialNo: last.trial_no, target: last.target_name, cards: last.cards };
+  $('description-view').style.display = 'none';
+  $('judging-view').style.display = '';
+  renderCards(correcting.cards);
+  $('trial-status').textContent = `Correcting trial ${last.trial_no} — please repeat the correct letter.`;
+  speak('Please repeat the correct answer.');
+}
+
+async function applyCorrection(letter, conf) {
+  const c = correcting;
+  correcting = null;
+  const idx = LETTERS.indexOf(letter);
+  const cardName = c.cards[idx];
+  const fields = {
+    judged_letter: letter,
+    judged_name: cardName,
+    correct: cardName === c.target,
+    recognizer_confidence: conf
+  };
+  await dbUpdate(c.rowId, fields);
+  highlightCards(c.cards, c.target, letter, fields.correct);
+  $('trial-status').textContent =
+    `Trial ${c.trialNo} updated to ${letter.toUpperCase()} (${cardName}). ` +
+    `Target was ${c.target}.${fields.correct ? ' Correct.' : ''}`;
+  speak(`I heard ${letter}. Updated. The target was ${c.target}.` +
+        (fields.correct ? ' Correct.' : ''));
+  restoreLiveView();
+}
+
+/* After a correction, put back whatever the live trial was showing. */
+function restoreLiveView() {
+  if (!session) return;
+  if (trialPhase === 'description') {
+    $('judging-view').style.display = 'none';
+    $('description-view').style.display = '';
+  } else if (trialPhase === 'judging') {
+    $('description-view').style.display = 'none';
+    $('judging-view').style.display = '';
+    renderCards(session.cards);
+  }
+  /* 'feedback' — leave whatever is on screen alone. */
+}
+
+/* Blank the candidates so they can't be studied past the answer. */
+function blankStimulus() {
+  $('judging-view').style.display = 'none';
+  $('description-view').style.display = 'none';
+}
+
+function pauseThenNext() {
+  session.pauseUntil = performance.now() + SETTINGS.pauseMs;
+  tickPause();
+}
+
+function tickPause() {
+  if (!session) return;
+  if (sessionPaused) {
+    $('trial-status').textContent = correcting
+      ? 'Correction — please repeat the correct letter.'
+      : 'Paused. Say "continue" to resume.';
+    setTimeout(tickPause, 500);
+    return;
+  }
+  const left = session.pauseUntil - performance.now();
+  if (left <= 0) {
+    $('trial-status').textContent = 'Next trial.';
+    setTimeout(() => { if (session) nextTrial(); }, 600);
+    return;
+  }
+  $('trial-status').textContent = `${session.lastResult || ''} Next trial in ${Math.ceil(left / 1000)}…`;
+  setTimeout(tickPause, 250);
+}
+
+/* Pause freezes the current trial; nothing is logged, a pending guess
+   in the confirm window is discarded, the rating window is closed
+   unrated, and everything on screen blanks. */
+function doPause() {
+  if (!session || sessionPaused) return;
+  sessionPaused = true;
+  if (correcting) { correcting = null; restoreLiveView(); }
+  if (trialPhase === 'rating' && pendingRating) finishTrial('');   // log unrated
+  clearTimeout(confirmTimer);
+  if (trialPhase === 'confirm') { heard = null; trialPhase = 'judging'; }
+  if (trialPhase === 'description' || trialPhase === 'judging') blankStimulus();
+  $('pause-button').textContent = 'Continue';
+  $('trial-status').textContent = 'Paused. Say "continue" to resume.';
+  speak('Paused. Say continue to resume.');
+}
+
+function doResume() {
+  if (!session || !sessionPaused) return;
+  sessionPaused = false;
+  $('pause-button').textContent = 'Pause';
+  if (trialPhase === 'feedback') {
+    // Between trials: restart the feedback countdown.
+    session.pauseUntil = performance.now() + SETTINGS.pauseMs;
+    tickPause();
+  } else if (trialPhase === 'description') {
+    $('description-view').style.display = '';
+    speakTrialPrompt();
+  } else if (trialPhase === 'judging') {
+    $('judging-view').style.display = '';
+    speak('Continuing. Say A, B, C, or D.');
+  }
+}
+
+/* One log row per trial, written to IndexedDB. */
+function logRow(s, extra) {
+  return dbAdd(Object.assign({
+    session_id: s.id,
+    trial_no: s.trialNo,
+    timestamp: new Date().toISOString(),
+    target_id: s.coords.join(''),
+    target_name: s.target.name,
+    description: s.descriptionText,
+    cards: s.cards.map(c => c.name),
+    description_ms: s.descriptionMs
+  }, extra));
+}
+
+/* ── Session plot — hit/miss across trials (inline SVG) ─────────── */
+function renderSessionPlot(rows) {
+  const box = $('session-plot');
+  const n = rows.length;
+  if (!n) { box.textContent = ''; return; }
+
+  const W = 640, padL = 34, padR = 14, padT = 18, padB = 30;
+  const innerW = W - padL - padR;
+  const laneY = padT + 34;
+  const H = laneY + 34;
+  const x = i => padL + (n === 1 ? innerW / 2 : (i * innerW) / (n - 1));
+  const r = Math.max(3, Math.min(7, innerW / n / 2.4));
+
+  const parts = [];
+  parts.push(`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`);
+  parts.push(`<line x1="${padL}" y1="${laneY}" x2="${W - padR}" y2="${laneY}" stroke="#3a332b" stroke-width="1"/>`);
+
+  for (let t = 1; t <= n; t++) {
+    if (t % 5 !== 0 && t !== n) continue;
+    const gx = x(t - 1);
+    parts.push(`<line x1="${gx}" y1="${padT + 6}" x2="${gx}" y2="${laneY + 10}" stroke="#2c261f" stroke-width="1"/>`);
+    parts.push(`<text x="${gx}" y="${H - 8}" fill="#6f665a" font-size="11" text-anchor="middle">${t}</text>`);
+  }
+
+  rows.forEach((row, i) => {
+    const gx = x(i);
+    if (row.correct) {
+      parts.push(`<circle cx="${gx}" cy="${laneY}" r="${r}" fill="#4caf50" stroke="#4caf50"/>`);
+    } else if (row.judged_name === 'pass') {
+      parts.push(`<rect x="${gx - 1.5}" y="${laneY - 7}" width="3" height="14" fill="#6f665a"/>`);
+    } else {
+      parts.push(`<circle cx="${gx}" cy="${laneY}" r="${r}" fill="#e06c5a" stroke="#e06c5a"/>`);
+    }
+  });
+
+  const ly = padT + 6;
+  parts.push(`<circle cx="${padL + 4}" cy="${ly}" r="4" fill="#4caf50"/>` +
+             `<text x="${padL + 14}" y="${ly + 4}" fill="#bdb4a3" font-size="11">hit</text>`);
+  parts.push(`<circle cx="${padL + 46}" cy="${ly}" r="4" fill="#e06c5a"/>` +
+             `<text x="${padL + 56}" y="${ly + 4}" fill="#bdb4a3" font-size="11">miss</text>`);
+  parts.push(`<rect x="${padL + 108}" y="${ly - 4}" width="3" height="9" fill="#6f665a"/>` +
+             `<text x="${padL + 118}" y="${ly + 4}" fill="#bdb4a3" font-size="11">pass</text>`);
+  parts.push('</svg>');
+  box.innerHTML = parts.join('');
+}
+
+async function endSession() {
+  if (!session) return;
+  clearTimeout(confirmTimer);
+  clearTimeout(ratingTimer);
+  const sid = session.id;
+  session = null;
+  trialPhase = 'off';
+  heard = null;
+  sessionPaused = false;
+  correcting = null;
+  pendingRating = null;
+  await unlockScreen();
+
+  const rows = (await dbAll()).filter(r => r.session_id === sid);
+  const n = rows.length;
+  const hits = rows.filter(r => r.correct).length;
+  const pct = n ? (100 * hits / n).toFixed(1) : '0.0';
+  const trialWord = n === 1 ? 'trial' : 'trials';
+
+  lastSessionId = sid;
+  $('summary').textContent =
+    `${n} ${trialWord}, ${hits} correct (${pct}% — chance is ${(100 * CHANCE).toFixed(1)}%).`;
+  renderSessionPlot(rows);
+  show('screen-done');
+  speak(`Session complete. ${n} ${trialWord}, ${hits} correct.`);
+}
+
+/* ── Home screen ─────────────────────────────────────────────────── */
+async function refreshHome() {
+  const rows = await dbAll();
+  const sessions = new Set(rows.map(r => r.session_id));
+  $('home-stats').textContent = rows.length
+    ? `${sessions.size} session${sessions.size === 1 ? '' : 's'}, ${rows.length} trial${rows.length === 1 ? '' : 's'} stored on this device.`
+    : 'No trials logged yet.';
+}
+
+/* ── Voice routing ────────────────────────────────────────────────── */
+function onHeard(message) {
+  if (micMuted()) return;                    // don't hear our own prompts
+  let word = heardWord(message);
+  if (word === 'correct') word = 'correction';   // natural variant
+  if (!word || !session) return;
+
+  // "finished" ends the session from any listening state.
+  if (word === 'finished') { endSession(); return; }
+
+  if (sessionPaused) {
+    if (word === 'continue') doResume();
+    else if (word === 'correction') startCorrection();
+    return;                                   // everything else ignored
+  }
+  if (word === 'pause') { doPause(); return; }
+
+  // A pending correction of a logged row: the next letter rewrites it.
+  if (correcting) {
+    if (LETTERS.includes(word)) applyCorrection(word, wordConf(message, word));
+    else if (word === 'repeat') speak('Please repeat the correct answer.');
+    return;
+  }
+  if (word === 'correction') { startCorrection(); return; }
+
+  if (trialPhase === 'description') {
+    if (word === 'repeat') speakTrialPrompt();
+    else if (word === 'pass') voicePass();
+
+  } else if (trialPhase === 'judging') {
+    if (LETTERS.includes(word)) chooseLetter(word, wordConf(message, word));
+    else if (word === 'repeat') speak('Say A, B, C, or D.');
+    else if (word === 'pass') voicePass();
+
+  } else if (trialPhase === 'confirm') {
+    if (word === 'no' || word === 'repeat') {
+      takeBack();
+    } else if (LETTERS.includes(word)) {
+      chooseLetter(word, wordConf(message, word));   // replaces the first guess
+    }
+
+  } else if (trialPhase === 'rating') {
+    // Self-confidence rating after the judgment. Silence means "no
+    // rating" — the row is written empty when the window closes.
+    if (word === 'sure' || word === 'guess') finishTrial(word);
+    else if (word === 'correction') takeBackRating();
+  }
+}
+
+/* ── Wire up ─────────────────────────────────────────────────────── */
+$('btn-start').addEventListener('click', startSession);
+$('end-button').addEventListener('click', endSession);
+$('pass-button').addEventListener('click', () => {
+  if (session && !sessionPaused && !correcting &&
+      (trialPhase === 'description' || trialPhase === 'judging')) voicePass();
+});
+$('pause-button').addEventListener('click', () => {
+  if (!session) return;
+  if (sessionPaused) doResume();
+  else doPause();
+});
+$('btn-ready').addEventListener('click', readyToJudge);
+$('btn-export-session').addEventListener('click', () => {
+  dbAll().then(rows => downloadCSV(`rviewing_${lastSessionId}.csv`,
+    rows.filter(r => r.session_id === lastSessionId)));
+});
+$('btn-export-all').addEventListener('click', () => {
+  dbAll().then(rows => downloadCSV('rviewing_all.csv', rows));
+});
+$('btn-home').addEventListener('click', () => { refreshHome(); show('screen-home'); });
+
+refreshHome();
+
+/* ── Offline: register the service worker (companion sw.js) ─────── */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

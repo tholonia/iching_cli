@@ -397,6 +397,20 @@ def execute_query(conn, query):
         print(f"Error executing query: {e}")
         return []
 
+def comments_for_hexagram(bseq):
+    """Comments for a hexagram, from accounts.db rather than a column on the hexagram."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "accounts.db")
+    try:
+        conn = sqlite3.connect(path)
+        rows = conn.execute(
+            "SELECT body FROM comments WHERE bseq = ? ORDER BY id", (bseq,)
+        ).fetchall()
+        conn.close()
+    except sqlite3.Error:
+        return ""
+    return "\n\n".join(str(row[0]).strip() for row in rows if row[0] and str(row[0]).strip())
+
+
 def get_hexagram_val_by_bseq(key, idx):
     """
     Retrieve a specific value from the 'hexagrams' table in the database based on the given
@@ -437,6 +451,8 @@ def get_hexagram_val_by_bseq(key, idx):
         If there is an error executing the SQL query.
     """
     global conn_h
+    if key == "comment":
+        return comments_for_hexagram(idx)
     # Construct the SQL query to select the desired value based on the column key and binary sequence index
     query = f"SELECT {key} FROM hexagrams WHERE bseq = {idx};"
     # Execute the query and fetch results
